@@ -5,9 +5,10 @@ ready-to-paste articles as .html files (utils.htmlify, WarEra's article format) 
 the government's articles of 2026-10-05 (weekly) and 2026-10-06 ("TOP LUNA SEPTEMBRIE", monthly; the monthly report
 has no diaspora article, user decision 2026-11-04):
 
-- the Romania top (Romanian citizens only): top damage and top donations to Romania per level bracket, the
-  "Built Different" fighter who donated the most, Romanian MUs by their Romanian members' damage, the period's top
-  bounty earners, the richest citizens and every citizen who has prestiged;
+- the Romania top (Romanian citizens only): the top DAMAGE_TOP damage dealers and the top DONATION_TOP donors to
+  Romania, each one numbered list whatever the level (no level brackets since 2026-11-30: Prestige is being
+  removed, user decision), the "Built Different" fighter who donated the most, Romanian MUs by their Romanian
+  members' damage, the period's top bounty earners, the richest citizens and every citizen who has prestiged;
 - the diaspora top: Romanians who are not Romanian citizens, i.e. the server's Citizen/Newbie members and the
   members of the configured MUs with another citizenship, with the same sections except donations, the configured
   MUs by their diaspora members' damage, and each player's citizenship next to their name.
@@ -51,29 +52,13 @@ COUNTRY_NAME = "Romania"
 ARTICLE_LANGUAGE = "ro"
 USER_URL = "https://app.warera.io/user/{}"
 MU_URL = "https://app.warera.io/mu/{}"
-DAMAGE_TOP = 5
-DONATION_TOP = 3
+# damage and donations are each one numbered top over every level (user decisions 2026-11-30, replacing the
+# 2026-10-05 article's top 5 damage / top 3 donations per level bracket now that Prestige is being removed)
+DAMAGE_TOP = 30
+DONATION_TOP = 10
 BOUNTY_TOP = 10
 WEALTH_TOP = 10
-# (first level, last level or None for no cap, bracket label key), as in the government's 2026-10-05 article; it
-# wrote "45+" after "41-45", read as 46+ so that no level is in two brackets
-DAMAGE_BRACKETS = (
-    (6, 15, "wannabes"),
-    (16, 20, "sweaty_beginners"),
-    (21, 25, "tryhards"),
-    (26, 30, "damage_addicts"),
-    (31, 35, "certified_menaces"),
-    (36, 40, "no_grass_touched"),
-    (41, 45, "war_machines"),
-    (46, None, "nuclear_arsenal"),
-)
-DONATION_BRACKETS = (
-    (1, 15, "pocket_money"),
-    (16, 30, "tax_evaders"),
-    (31, 40, "big_spenders"),
-    (41, None, "sugar_daddies"),
-)
-# one bracket holding every level, for the tops without level brackets
+# one bracket holding every level: every top is level-free (missing_that_matter takes brackets)
 ALL_LEVELS = ((0, None, None),)
 
 TRACKER_MINUTES = 15
@@ -222,6 +207,45 @@ def citizens_only(values: dict[str, float] | None, users: dict[str, dict], count
         user_id: value for user_id, value in values.items()
         if user_id not in users or users[user_id].get("country") == country_id
     }
+
+
+def active_since(values: dict[str, float] | None, users: dict[str, dict], since: datetime) -> dict[str, float] | None:
+    """`values` without the loaded players whose last connection (dates.lastConnectionAt) is before `since`.
+
+    A player who fought in a period connected during it, and lastConnectionAt only moves forward, so this never
+    drops a real value. It drops the stale ones: an inactive player's `rankings.weeklyUserDamages` is never reset
+    (Solomonis, last seen 2026-06-06, still showed 37,259 on 2026-11-30 while the official weekly ranking had no
+    entry for him). Players who failed to load or have no lastConnectionAt are kept, as in citizens_only.
+    """
+    if values is None:
+        return None
+    since_iso = _iso(since)
+    return {
+        user_id: value for user_id, value in values.items()
+        if user_id not in users
+        or not isinstance(((users[user_id].get("dates") or {}).get("lastConnectionAt")), str)
+        or users[user_id]["dates"]["lastConnectionAt"] >= since_iso
+    }
+
+
+def _active_damages(
+    damages: dict[str, float] | None, users: dict[str, dict], since: datetime | None, article: str,
+) -> dict[str, float] | None:
+    """active_since on an article's damages, logging the players it left out; `since` None keeps every value.
+
+    Drops are expected in the diaspora article (profile values); the Romania one reads the official ranking,
+    where the filter is only a safety net.
+    """
+    if since is None:
+        return damages
+    active = active_since(damages, users, since)
+    if damages is not None and len(active) < len(damages):
+        dropped = sorted(
+            (users[user_id].get("username") or user_id for user_id in set(damages) - set(active)), key=str.lower,
+        )
+        logger.info("Government ranking (%s): damage of %d players not connected since %s left out: %s",
+                    article, len(dropped), _iso(since), ", ".join(dropped))
+    return active
 
 
 def restrict(values: dict[str, float] | None, people: set[str]) -> dict[str, float] | None:
@@ -449,32 +473,9 @@ def _entry(tr: Translator, key: str, places: dict[str, str] | None, user_id: str
     return tr(f"gov_weekly_ranking.{key}_abroad", url=USER_URL.format(user_id), place=places.get(user_id, ""), **values)
 
 
-def _bracket_header(tr: Translator, start: int, end: int | None, label: str) -> str:
-    levels = f"{start}-{end}" if end is not None else f"{start}+"
-    return tr("gov_weekly_ranking.bracket", levels=levels, label=tr(f"gov_weekly_ranking.brackets.{label}"))
-
-
-def _bracket_lines(
-    tr: Translator,
-    brackets: tuple,
-    values: dict[str, float] | None,
-    users: dict[str, dict],
-    limit: int,
-    places: dict[str, str] | None = None,
-) -> list[str]:
-    lines = []
-    for start, end, label in brackets:
-        lines.append(_bracket_header(tr, start, end, label))
-        if values is None:
-            lines.append(tr("gov_weekly_ranking.unavailable"))
-        else:
-            top = bracket_top(values, users, start, end, limit)
-            lines += [
-                _entry(tr, "entry", places, user_id, level=level, value=format_number(value))
-                for user_id, level, value in top
-            ] or [tr("gov_weekly_ranking.nobody")]
-        lines.append("")
-    return lines
+def _shown_value(value: float) -> str:
+    """A top's value as shown: whole like the government's article, but with 2 decimals below 10 (0.46, not 0)."""
+    return format_number(round(value) if value >= 10 else round(value, 2))
 
 
 def _simple_top(
@@ -484,17 +485,34 @@ def _simple_top(
     limit: int,
     places: dict[str, str] | None = None,
 ) -> list[str]:
-    """`- url → value` lines of the `limit` highest values, or the nobody/unavailable line.
+    """`- url → value` lines of the `limit` highest values (shown by _shown_value), or the nobody/unavailable line."""
+    if values is None:
+        return [tr("gov_weekly_ranking.unavailable")]
+    top = bracket_top(values, users, 0, None, limit)
+    return [
+        _entry(tr, "top_entry", places, user_id, value=_shown_value(value))
+        for user_id, _, value in top
+    ] or [tr("gov_weekly_ranking.nobody")]
 
-    Values are whole numbers like the government's article, except below 10, which keep 2 decimals so a small
-    bounty (0.46) doesn't show as 0.
+
+def _ranked_lines(
+    tr: Translator,
+    values: dict[str, float] | None,
+    users: dict[str, dict],
+    limit: int,
+    places: dict[str, str] | None = None,
+) -> list[str]:
+    """Numbered `- 1. url → value` lines of the `limit` highest values, whatever the level (damage and donations).
+
+    Returns the nobody/unavailable line instead when nobody has a positive value or the values could not be
+    loaded. Players missing from `users` are left out like in every top (missing_that_matter warns about them).
     """
     if values is None:
         return [tr("gov_weekly_ranking.unavailable")]
     top = bracket_top(values, users, 0, None, limit)
     return [
-        _entry(tr, "top_entry", places, user_id, value=format_number(round(value) if value >= 10 else round(value, 2)))
-        for user_id, _, value in top
+        _entry(tr, "ranked_entry", places, user_id, rank=rank, value=_shown_value(value))
+        for rank, (user_id, _, value) in enumerate(top, 1)
     ] or [tr("gov_weekly_ranking.nobody")]
 
 
@@ -600,11 +618,11 @@ def build_article(
     lines += [tr(f"{texts}.title", **span), ""]
 
     lines += [tr("gov_weekly_ranking.damage_title"), tr("gov_weekly_ranking.damage_subtitle", count=DAMAGE_TOP)]
-    lines += _bracket_lines(tr, DAMAGE_BRACKETS, data["damages"], users, DAMAGE_TOP)
+    lines += _ranked_lines(tr, data["damages"], users, DAMAGE_TOP) + [""]
 
     donations = data["donations"]
     lines += [tr("gov_weekly_ranking.donations_title"), tr("gov_weekly_ranking.donations_subtitle", count=DONATION_TOP)]
-    lines += _bracket_lines(tr, DONATION_BRACKETS, donations, users, DONATION_TOP)
+    lines += _ranked_lines(tr, donations, users, DONATION_TOP) + [""]
     lines.append(tr("gov_weekly_ranking.built_different"))
     best = built_different(donations, users) if donations is not None else None
     if donations is None:
@@ -651,7 +669,7 @@ def build_diaspora_article(
     lines += [tr(f"{texts}.diaspora_title", **span), tr("gov_weekly_ranking.diaspora_intro"), ""]
 
     lines += [tr("gov_weekly_ranking.damage_title"), tr("gov_weekly_ranking.damage_subtitle", count=DAMAGE_TOP)]
-    lines += _bracket_lines(tr, DAMAGE_BRACKETS, data["damages"], users, DAMAGE_TOP, places)
+    lines += _ranked_lines(tr, data["damages"], users, DAMAGE_TOP, places) + [""]
     lines += [tr("gov_weekly_ranking.mus_title"), tr(f"{texts}.mus_subtitle_diaspora")]
     lines += _mu_lines(tr, data["mus"]) + [""]
     lines += [tr(f"{texts}.bounty_title"), tr(f"{texts}.bounty_subtitle_diaspora")]
@@ -1121,6 +1139,8 @@ class GovRankingsJob(commands.Cog):
             wealth_ranking=wealth_ranking, diaspora_users=diaspora_users,
             donations=donation_totals(transactions, country_id, week) if transactions is not None else None,
             romanians=romanians, diaspora=diaspora, snapshot=snapshot, bounty_span=(window, bounty_end),
+            # the weekly damage ranking resets at Monday 00:00 UTC
+            period_start=week,
         )
 
     async def _post_monthly(self, now: datetime) -> None:
@@ -1161,12 +1181,14 @@ class GovRankingsJob(commands.Cog):
             donations=donation_totals(transactions, country_id, window) if transactions is not None else None,
             romanians=romanians, diaspora=None, snapshot=snapshot, bounty_span=(window, end),
             mu_damage=snapshot["mu_damage"] if snapshot is not None else None,
+            # damage summed from the month's battles is real, so no activity filter (it could only drop someone)
+            period_start=None,
         )
 
     async def _post_articles(
         self, channel, filename: str, texts: str, span: dict, now: datetime, country_id: str, *,
         damages, user_mus, wealth_ranking, donations, romanians, diaspora, snapshot, bounty_span,
-        mu_damage=None, diaspora_users=None,
+        period_start: datetime | None, mu_damage=None, diaspora_users=None,
     ) -> None:
         """Build and send the Romania article, then the diaspora one, as `filename`.html and `filename`-diaspora.html.
 
@@ -1177,12 +1199,15 @@ class GovRankingsJob(commands.Cog):
         player to the MU their damage counts for (None: their current MU, read from the loaded users).
         `diaspora_users` are the diaspora candidates loaded before the battle sync, whose `rankings` give their
         weekly damage and wealth. The diaspora article's failure never affects the Romania one.
+        `period_start` (weekly: the week's Monday 00:00 UTC) is when the period's damage started counting: players
+        last connected before it are left out of the damage values, so of the damage and MU tops (active_since);
+        None (monthly, damage summed from battles) keeps every value.
         """
         users: dict[str, dict] = {}
         tr = Translator(ARTICLE_LANGUAGE)
         content = await self._romania_article(
             tr, texts, span, now, country_id, damages, user_mus, wealth_ranking, donations, romanians,
-            snapshot, bounty_span, users, mu_damage,
+            snapshot, bounty_span, users, period_start, mu_damage,
         )
         try:
             await send_message(channel, content, f"{filename}.html")
@@ -1194,6 +1219,7 @@ class GovRankingsJob(commands.Cog):
         try:
             content = await self._diaspora_article(
                 tr, texts, span, now, country_id, diaspora, diaspora_users or {}, snapshot, bounty_span, users,
+                period_start,
             )
             await send_message(channel, content, f"{filename}-diaspora.html")
         except Exception:
@@ -1201,13 +1227,14 @@ class GovRankingsJob(commands.Cog):
 
     async def _romania_article(
         self, tr, texts, span, now, country_id, damages, user_mus, wealth_ranking, donations, romanians,
-        snapshot, bounty_span, users, mu_damage=None,
+        snapshot, bounty_span, users, period_start, mu_damage=None,
     ) -> str:
         """The Romania article; loads its players into `users` for the diaspora article to reuse.
 
         With `mu_damage` (monthly) the Romanian MUs are ranked by their battle damage, each showing how many of
         its current members are citizens who did damage this period; without it, by their loaded Romanian
-        members' damage.
+        members' damage. Players last connected before `period_start` (None: no filter) are left out of the
+        damage values.
         """
         wealth = country_values(wealth_ranking, country_id) if wealth_ranking is not None else None
         bounty, span_note, unread = bounty_data(snapshot, bounty_span, romanians)
@@ -1220,7 +1247,7 @@ class GovRankingsJob(commands.Cog):
         ], users)
         # the Romania top is for Romanian citizens only: donors from other countries are dropped, and so is a
         # ranked player whose citizenship changed after the ranking recorded their country
-        damages = citizens_only(damages, users, country_id)
+        damages = _active_damages(citizens_only(damages, users, country_id), users, period_start, "Romania")
         donations = citizens_only(donations, users, country_id)
         wealth = citizens_only(wealth, users, country_id)
         bounty = citizens_only(bounty, users, country_id)
@@ -1245,8 +1272,8 @@ class GovRankingsJob(commands.Cog):
 
         citizens = {user_id for user_id, user in users.items() if user.get("country") == country_id}
         missing = (
-            missing_that_matter(damages, users, DAMAGE_BRACKETS, DAMAGE_TOP)
-            | missing_that_matter(donations, users, DONATION_BRACKETS, DONATION_TOP)
+            missing_that_matter(damages, users, ALL_LEVELS, DAMAGE_TOP)
+            | missing_that_matter(donations, users, ALL_LEVELS, DONATION_TOP)
             | missing_that_matter(bounty, users, ALL_LEVELS, BOUNTY_TOP)
             | missing_that_matter(wealth, users, ALL_LEVELS, WEALTH_TOP)
             # any Romanian who failed to load could be missing from Top Prestige
@@ -1265,11 +1292,14 @@ class GovRankingsJob(commands.Cog):
 
     async def _diaspora_article(
         self, tr, texts, span, now, country_id, diaspora, diaspora_users, snapshot, bounty_span, users,
+        period_start,
     ) -> str:
         """The diaspora article: candidates who aren't Romanian citizens, with their citizenship on each line.
 
         Weekly damage and wealth are the `rankings` values of `diaspora_users` (the candidates loaded before
-        the battle sync); a candidate missing there has no value and counts as possibly missing.
+        the battle sync); a candidate missing there has no value and counts as possibly missing. A profile's
+        weekly damage is stale for a player who stopped playing, so players last connected before
+        `period_start` are left out of the damage values.
         """
         candidates, unit_mus, warnings = diaspora
         for user_id, user in diaspora_users.items():
@@ -1281,7 +1311,9 @@ class GovRankingsJob(commands.Cog):
         }
         # players who failed to load can't be placed or ranked; they count as possibly missing below
         unknown = {user_id for user_id in candidates if user_id not in users}
-        damages = restrict(user_ranking_values(diaspora_users, "weeklyUserDamages"), abroad)
+        damages = _active_damages(
+            restrict(user_ranking_values(diaspora_users, "weeklyUserDamages"), abroad), users, period_start, "diaspora",
+        )
         wealth = restrict(user_ranking_values(diaspora_users, "userWealth"), abroad)
         bounty, span_note, unread = bounty_data(snapshot, bounty_span, abroad | unknown)
 
@@ -1294,7 +1326,7 @@ class GovRankingsJob(commands.Cog):
                 places[user_id] = f"{country_flag(country)} {country.get('name', '')}".strip()
 
         missing = (
-            missing_that_matter(damages, users, DAMAGE_BRACKETS, DAMAGE_TOP)
+            missing_that_matter(damages, users, ALL_LEVELS, DAMAGE_TOP)
             | missing_that_matter(bounty, users, ALL_LEVELS, BOUNTY_TOP)
             | missing_that_matter(wealth, users, ALL_LEVELS, WEALTH_TOP)
             # any candidate without a weekly value (not loaded before the sync) could be missing from a top

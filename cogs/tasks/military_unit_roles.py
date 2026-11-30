@@ -44,10 +44,11 @@ class MilitaryUnitRolesJob(commands.Cog):
            A member who now belongs to another configured MU keeps the MU roles
            they no longer qualify for for MU_ROLE_GRACE (24 hours, so until the
            eighth run after the move was seen); moving back within that time
-           cancels the removal. Leaving for no MU or an unconfigured MU, and a
-           nickname mismatch, still remove the roles at once. Grace start times
-           are kept in memory only, so after a bot restart each grace period
-           starts again from the first run.
+           cancels the removal. An MU configured without a roleId gives no role
+           but still counts as a configured MU for this grace period. Leaving for
+           no MU or an unconfigured MU, and a nickname mismatch, still remove the
+           roles at once. Grace start times are kept in memory only, so after a
+           bot restart each grace period starts again from the first run.
         """
         run_started = datetime.now(timezone.utc)
         guild = self.bot.get_guild(config['guild'])
@@ -56,7 +57,10 @@ class MilitaryUnitRolesJob(commands.Cog):
         citizen = guild.get_role(config['roles']['citizen'])
         newbie = guild.get_role(config['roles']['newbie'])
         military_units = config.get('military_units', [])
-        mu_to_role = {unit['id'] : guild.get_role(unit['roleId']) for unit in military_units}
+        # An MU configured without a roleId maps to None: it is still loaded (so its members
+        # count as being in a configured MU for the grace period) but no role is managed for it.
+        mu_to_role = {unit['id']: guild.get_role(unit['roleId']) if unit.get('roleId') else None
+                      for unit in military_units if unit.get('id')}
 
         # One batched request for every configured MU. Each MU carries its `members`
         # (user ids, matches each user's `mu` field) and `roles.managers`, so no
@@ -177,7 +181,9 @@ class MilitaryUnitRolesJob(commands.Cog):
             roles_to_remove = [r for r in current_mu_roles if r not in desired_roles]
 
             # A member now in another configured MU keeps the roles they lost until the grace ends.
-            if name_matches and member_mu.get(api_id) in mu_to_role:
+            # Checked against every loaded MU, so moving to an MU configured without a role
+            # (or whose role was deleted) also gets the grace period.
+            if name_matches and member_mu.get(api_id) in mu_data_by_id:
                 still_kept = []
                 for r in roles_to_remove:
                     since = member_old_grace.get(str(r.id)) or run_started
