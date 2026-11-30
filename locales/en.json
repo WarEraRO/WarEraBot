@@ -1497,11 +1497,10 @@
     "gov_weekly_ranking": {
         "title": "[RO-GOV] TOP OF THE WEEK {start} - {end}",
         "damage_title": "⚔️ Damage",
-        "damage_subtitle": "Top {count} damage / level brackets:",
+        "damage_subtitle": "Top {count} players by damage dealt:",
+        "ranked_entry": "- {rank}. {url} → {value}",
         "donations_title": "💝 Donations",
-        "donations_subtitle": "Top {count} donations / level brackets:",
-        "bracket": "- Level {levels} [{label}]:",
-        "entry": "- {url} ({level}) → {value}",
+        "donations_subtitle": "Top {count} donors to Romania:",
         "top_entry": "- {url} → {value}",
         "nobody": "- —",
         "unavailable": "- (the data could not be loaded from the API)",
@@ -1530,7 +1529,7 @@
         "incomplete_battles": "[WARNING, delete before publishing: the bounty of {count} battles could not be read completely, so Top Bounty may be incomplete. Run /run_job gov_weekly_ranking again before the reset.]",
         "diaspora_title": "[RO-GOV] TOP OF THE DIASPORA {start} - {end}",
         "diaspora_intro": "Romanians outside Romania: members of our Discord server and of our military units who hold a citizenship other than Romanian.",
-        "entry_abroad": "- {url} ({level}) {place} → {value}",
+        "ranked_entry_abroad": "- {rank}. {url} {place} → {value}",
         "top_entry_abroad": "- {url} {place} → {value}",
         "prestige_entry_abroad": "- {url} {place} → {prestige}× prestige (lvl {level})",
         "no_citizenship": "no citizenship",
@@ -1538,21 +1537,7 @@
         "bounty_subtitle_diaspora": "The best-rewarded diaspora fighters, by the bounty they earned in battles this week:",
         "wealth_subtitle_diaspora": "The richest Romanians abroad:",
         "incomplete_discord": "[WARNING, delete before publishing: the Discord member list could not be read, so Romanians abroad who aren't in our military units are missing. Run /run_job gov_weekly_ranking again before the reset.]",
-        "incomplete_mus": "[WARNING, delete before publishing: {count} configured military units could not be loaded, so their members may be missing. Run /run_job gov_weekly_ranking again before the reset.]",
-        "brackets": {
-            "wannabes": "🌱 Wannabes",
-            "sweaty_beginners": "⚔️ Sweaty Beginners",
-            "tryhards": "🔥 Tryhards",
-            "damage_addicts": "💉 Damage Addicts",
-            "certified_menaces": "🤓 Certified Menaces",
-            "no_grass_touched": "⚡ No Grass Touched",
-            "war_machines": "👑 War Machines",
-            "nuclear_arsenal": "☢️ Nuclear Arsenal",
-            "pocket_money": "💸 Pocket Money Donors",
-            "tax_evaders": "🤝 Tax Evaders",
-            "big_spenders": "💰 Big Spenders",
-            "sugar_daddies": "🤑 Sugar Daddies"
-        }
+        "incomplete_mus": "[WARNING, delete before publishing: {count} configured military units could not be loaded, so their members may be missing. Run /run_job gov_weekly_ranking again before the reset.]"
     },
     "gov_monthly_ranking": {
         "title": "[RO-GOV] TOP OF THE MONTH {month_upper}",
