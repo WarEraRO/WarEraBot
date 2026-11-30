@@ -616,7 +616,7 @@
             },
             "article_mention": {
                 "name": "article_mention - la fiecare 5 minute",
-                "desc": "Verifică cele mai noi 100 de articole WarEra și postează în canalul de articole fiecare articol nou al unui jucător român (cetățean al României sau membru Citizen/Newbie al acestui server), cu un sfat despre bacșișuri (tips) sub nivelul 25, și fiecare articol al altui jucător care menționează sau etichetează România ori regiunile ei."
+                "desc": "Verifică cele mai noi 100 de articole WarEra și postează în canalul de articole fiecare articol nou al unui jucător român (cetățean al României sau membru Citizen/Newbie al acestui server), cu un sfat despre bacșișuri (tips) sub nivelul 25, și fiecare articol al altui jucător care menționează sau etichetează România ori regiunile ei, citând până la 3 pasaje care menționează România, cu numărul total găsit."
             },
             "contest_tracker": {
                 "name": "contest_tracker — la fiecare 5 minute",
@@ -1154,7 +1154,8 @@
     },
     "article_mention": {
         "international": {
-            "description": "🌍 **{player}**, din {country}, a menționat România în acest articol. Merită o privire, ca să aperi țara împotriva propagandei sau ca să încurajezi autorul și să îmbunătățești imaginea României într-un mod prietenos."
+            "description": "🌍 **{player}**, din {country}, a menționat România în acest articol. Merită o privire, ca să aperi țara împotriva propagandei sau ca să încurajezi autorul și să îmbunătățești imaginea României într-un mod prietenos.",
+            "quotes_name": "💬 Citate despre România ({shown}/{total})"
         },
         "romanian": {
             "description": "🇷🇴 **{player}**, din comunitatea românească, a publicat un articol nou. Citește-l și susține-l cu un like, un comentariu sau un bacșiș (tip)!",

@@ -29,6 +29,7 @@ LINKS_TTL = 3600
 # an article that keeps failing (author not loaded, missing permission, deleted channel) is given up after this many runs
 MAX_SEND_ATTEMPTS = 3
 EMBED_TITLE_LIMIT = 256
+EMBED_FIELD_VALUE_LIMIT = 1024
 # Romanian authors below this level get a tip hint under their article
 NEW_PLAYER_LEVEL = 25
 
@@ -57,7 +58,20 @@ MENTION_WORDS = (
     r"ρουμαν\w*", r"ρουμάν\w*",                                               # el
     r"румун\w*", r"румын\w*",                                                 # uk, sr, bg, ru
 )
-MENTION_PATTERN = re.compile(r"\b(?:" + "|".join(MENTION_WORDS) + r")\b")
+MENTION_PATTERN = re.compile(r"\b(?:" + "|".join(MENTION_WORDS) + r")\b", re.IGNORECASE)
+
+# The international embed quotes at most MAX_QUOTES passages of the article body that name Romania. A sentence up
+# to MAX_QUOTE_LENGTH characters is quoted whole; a longer one is cut to about QUOTE_CONTEXT characters on each side
+# of the mention, at word boundaries.
+MAX_QUOTES = 3
+MAX_QUOTE_LENGTH = 200
+QUOTE_CONTEXT = 90
+# tags that start a new line when rendered, so a quote never runs from one paragraph, heading or list item into the next
+BLOCK_TAGS = (
+    "p", "div", "li", "ul", "ol", "blockquote", "pre", "table", "tr", "td", "th", "hr",
+    "h1", "h2", "h3", "h4", "h5", "h6",
+)
+SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
 
 
 def mentions_romania(title: str, content: str, romania_ids: frozenset[str]) -> bool:
@@ -71,10 +85,98 @@ def mentions_romania(title: str, content: str, romania_ids: frozenset[str]) -> b
     """
     # get_text drops attributes with the tags, so styles such as font-family "Times New Roman" never match
     text = f"{title} {BeautifulSoup(content, 'html.parser').get_text(' ')}"
-    if MENTION_PATTERN.search(unicodedata.normalize("NFC", text).lower()):
+    if MENTION_PATTERN.search(unicodedata.normalize("NFC", text)):
         return True
     # ids are unique 24-hex ObjectIds, so finding one anywhere in the HTML means a tag or link to it
     return any(romania_id in content for romania_id in romania_ids)
+
+
+def _body_lines(content: str) -> list[str]:
+    """Return the article body as rendered lines of text, one per paragraph, heading or list item.
+
+    Args:
+        content: The article body, as the HTML the API returns.
+
+    Returns:
+        The non-blank lines, NFC-normalized, with runs of whitespace collapsed to single spaces.
+    """
+    soup = BeautifulSoup(content, "html.parser")
+    for line_break in soup.find_all("br"):
+        line_break.replace_with("\n")
+    for block in soup.find_all(BLOCK_TAGS):
+        block.append("\n")
+    # no separator, so a word split across inline tags (<b>Rom</b>ania) stays one word
+    text = unicodedata.normalize("NFC", soup.get_text())
+    lines = (" ".join(line.split()) for line in text.split("\n"))
+    return [line for line in lines if line]
+
+
+def _quote_window(sentence: str, start: int, end: int) -> tuple[int, int]:
+    """Return the span of a long sentence to quote around one mention.
+
+    The span reaches about QUOTE_CONTEXT characters on each side of ``sentence[start:end]`` and is widened or
+    narrowed to whole words, so no word is cut in half.
+    """
+    left = max(0, start - QUOTE_CONTEXT)
+    if left > 0:
+        space = sentence.find(" ", left, start)
+        left = space + 1 if space != -1 else left
+    right = min(len(sentence), end + QUOTE_CONTEXT)
+    if right < len(sentence):
+        space = sentence.rfind(" ", end, right)
+        right = space if space != -1 else right
+    return left, right
+
+
+def mention_quotes(content: str) -> list[str]:
+    """Return the passages of an article body that name Romania or Romanians, in reading order.
+
+    Each sentence that matches MENTION_PATTERN gives one quote, however many mentions it holds. A sentence longer
+    than MAX_QUOTE_LENGTH is cut around its mentions instead, with "…" marking each cut; mentions far apart in it give
+    separate quotes. The title is not searched, since the embed already shows it, and tags of Romania or its regions
+    give no quote, since a tag has no text.
+
+    Args:
+        content: The article body, as the HTML the API returns.
+
+    Returns:
+        Every quote as plain text, not yet escaped for Discord markdown. The caller shows the first MAX_QUOTES.
+    """
+    quotes = []
+    for line in _body_lines(content):
+        for sentence in SENTENCE_END.split(line):
+            matches = list(MENTION_PATTERN.finditer(sentence))
+            if not matches:
+                continue
+            if len(sentence) <= MAX_QUOTE_LENGTH:
+                quotes.append(sentence)
+                continue
+            covered_until = -1
+            for match in matches:
+                if match.end() <= covered_until:
+                    # already inside the previous quote of this sentence
+                    continue
+                left, right = _quote_window(sentence, match.start(), match.end())
+                left = max(left, covered_until)
+                covered_until = right
+                quote = sentence[left:right].strip()
+                quotes.append(("…" if left > 0 else "") + quote + ("…" if right < len(sentence) else ""))
+    return quotes
+
+
+def format_quote(quote: str) -> str:
+    """Format one quote as a Discord block quote line, with its mentions of Romania in bold.
+
+    Article text is user-written, so the markdown characters in it are escaped rather than rendered.
+    """
+    parts = []
+    position = 0
+    for match in MENTION_PATTERN.finditer(quote):
+        parts.append(discord.utils.escape_markdown(quote[position : match.start()]))
+        parts.append(f"**{discord.utils.escape_markdown(match.group())}**")
+        position = match.end()
+    parts.append(discord.utils.escape_markdown(quote[position:]))
+    return "> " + "".join(parts)
 
 
 def is_romanian_author(author: dict, romania_id: str, member_ids: set[str], member_names: set[str]) -> bool:
@@ -126,6 +228,7 @@ def build_article_embed(
     author: dict,
     countries: dict[str, dict],
     romania_id: str | None,
+    quotes: list[str] | None = None,
 ) -> discord.Embed:
     """Build the embed announcing an article.
 
@@ -138,6 +241,9 @@ def build_article_embed(
         countries: Country objects by id, for the author's citizenship. The INTERNATIONAL embed always names it;
             the ROMANIAN embed names it as the country the author resides in when it is not Romania.
         romania_id: Romania's country id.
+        quotes: For an INTERNATIONAL article, every quote from mention_quotes. Up to the first MAX_QUOTES are shown
+            in a field whose name gives how many are shown out of the total, fewer when they would overflow the
+            field; no field is added when there are none.
     """
     article_url = f"{ARTICLE_BASE_URL}/{article_id}"
     embed_title = title.strip() or article_url
@@ -176,6 +282,21 @@ def build_article_embed(
         url=f"{USER_BASE_URL}/{author_id}" if author_id else None,
         icon_url=author.get("avatarUrl") or None,
     )
+
+    if kind == INTERNATIONAL and quotes:
+        # whole quotes only, so the field never ends in a cut escape or an unclosed bold; escaping can double a
+        # quote's length, but one quote (at most about 2 * MAX_QUOTE_LENGTH characters) always fits
+        lines = []
+        for quote in quotes[:MAX_QUOTES]:
+            line = format_quote(quote)
+            if sum(len(shown) + 1 for shown in lines) + len(line) > EMBED_FIELD_VALUE_LIMIT:
+                break
+            lines.append(line)
+        embed.add_field(
+            name=tr("article_mention.international.quotes_name", shown=len(lines), total=len(quotes)),
+            value="\n".join(lines),
+            inline=False,
+        )
 
     level = (author.get("leveling") or {}).get("level")
     if kind == ROMANIAN and isinstance(level, int) and level < NEW_PLAYER_LEVEL:
@@ -287,7 +408,8 @@ class ArticleMentionJob(commands.Cog):
         An article by a Romanian player (a Romanian citizen, or a Citizen or Newbie member of the server) is posted
         whatever its subject, with a tip hint when the author is below NEW_PLAYER_LEVEL. An article by anyone else
         is posted when its title or text names Romania or Romanians as a whole word (in several languages), or when
-        it tags or links Romania or one of its regions. Each article is posted at most once; one that is not posted
+        it tags or links Romania or one of its regions; its embed quotes up to MAX_QUOTES passages of the body that
+        name Romania, with the total number of such passages. Each article is posted at most once; one that is not posted
         is checked again only after its title or content changes. The authors of the articles to check are fetched
         in one batched request; an article whose author cannot be loaded is retried on the next runs.
 
@@ -373,7 +495,10 @@ class ArticleMentionJob(commands.Cog):
                     return
                 tr = await get_translator(guild)
 
-            embed = build_article_embed(tr, kind, article_id, title, author, self._countries, self._romania_id)
+            quotes = mention_quotes(content) if kind == INTERNATIONAL else None
+            embed = build_article_embed(
+                tr, kind, article_id, title, author, self._countries, self._romania_id, quotes
+            )
             try:
                 await channel.send(embed=embed)
             except discord.DiscordException:

@@ -613,7 +613,7 @@
             },
             "article_mention": {
                 "name": "article_mention - every 5 minutes",
-                "desc": "Checks the 100 newest WarEra articles and posts in the articles channel every new article by a Romanian player (a Romania citizen, or a Citizen/Newbie member of this server), with a tip hint below level 25, and every article by another player that mentions or tags Romania or its regions."
+                "desc": "Checks the 100 newest WarEra articles and posts in the articles channel every new article by a Romanian player (a Romania citizen, or a Citizen/Newbie member of this server), with a tip hint below level 25, and every article by another player that mentions or tags Romania or its regions, quoting up to 3 passages that mention Romania with the total number found."
             },
             "contest_tracker": {
                 "name": "contest_tracker — every 5 minutes",
@@ -1145,7 +1145,8 @@
     },
     "article_mention": {
         "international": {
-            "description": "🌍 An international player, **{player}** from {country}, mentioned Romania in this article. It might be worth checking it out, to defend our country against propaganda or to encourage the author and improve Romania's image in a friendly manner."
+            "description": "🌍 An international player, **{player}** from {country}, mentioned Romania in this article. It might be worth checking it out, to defend our country against propaganda or to encourage the author and improve Romania's image in a friendly manner.",
+            "quotes_name": "💬 Quotes mentioning Romania ({shown}/{total})"
         },
         "romanian": {
             "description": "🇷🇴 A Romanian player, **{player}**, published a new article. Make sure to check it out and support them with a like, a comment or a tip!",
