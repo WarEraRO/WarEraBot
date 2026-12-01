@@ -576,7 +576,7 @@
             },
             "takeover_countries": {
                 "name": "takeover_countries — la fiecare 5 minute",
-                "desc": "Verifică țările și raportează pe cele care par goale (fără guvern sau membri în congres), anunțând oportunitățile de preluare."
+                "desc": "Verifică țările și raportează pe cele care par goale (fără guvern sau membri în congres), anunțând oportunitățile de preluare. Lista este postată din nou doar când se schimbă."
             },
             "buff_monitor": {
                 "name": "buff_monitor — la fiecare 10 minute",

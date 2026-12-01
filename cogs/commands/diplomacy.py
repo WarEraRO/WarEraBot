@@ -89,8 +89,9 @@ class Diplomacy(commands.Cog):
         tr = await get_translator(interaction.guild_id)
         guild = await self._get_guild(interaction)
 
-        active = await warera.countries.get_names()
         if country_name:
+            # the list view below needs no country names, so only this branch fetches them
+            active = await warera.countries.get_names()
             # show specific country details
             # find best match from config
             match = None
@@ -109,7 +110,8 @@ class Diplomacy(commands.Cog):
                 await interaction.followup.send(tr("diplomacy.country_not_found", country=country_name))
                 return
 
-            rec = db.get_diplomacy(match) or {}
+            # utils.db is synchronous (SQLite or DynamoDB over the network), so it runs off the event loop
+            rec = await asyncio.to_thread(db.get_diplomacy, match) or {}
             has_gov = False
             try:
                 has_gov = self._member_has_government(interaction.user)
@@ -134,7 +136,7 @@ class Diplomacy(commands.Cog):
             return
 
         # show only countries that have diplomacies created (paginated, 3 per page)
-        all_recs = db.get_all_diplomacies()
+        all_recs = await asyncio.to_thread(db.get_all_diplomacies)
         if not all_recs:
             await interaction.followup.send(tr("diplomacy.none_created"))
             return
@@ -222,14 +224,14 @@ class Diplomacy(commands.Cog):
         entry_date = None
         if diplomacy is not None:
             # create row if missing and then append
-            existing = db.get_diplomacy(match)
+            existing = await asyncio.to_thread(db.get_diplomacy, match)
             if not existing:
-                db.update_diplomacy(match, status=None, description=None)
+                await asyncio.to_thread(db.update_diplomacy, match, status=None, description=None)
             entry_date = interaction.created_at.date().isoformat()
-            db.add_diplomacy_entry(match, diplomacy, entry_date)
+            await asyncio.to_thread(db.add_diplomacy_entry, match, diplomacy, entry_date)
 
         if status_n is not None or description is not None:
-            db.update_diplomacy(match, status=status_n, description=description)
+            await asyncio.to_thread(db.update_diplomacy, match, status=status_n, description=description)
 
         parts: list[str] = []
         if status_n is not None:
@@ -273,13 +275,13 @@ class Diplomacy(commands.Cog):
             return
 
         # if a diplomacy already exists for this country, ignore and instruct to use update_diplomacy
-        existing = db.get_diplomacy(match)
+        existing = await asyncio.to_thread(db.get_diplomacy, match)
         if existing:
             await interaction.followup.send(tr("diplomacy.already_exists", country=match), ephemeral=True)
             return
 
         # create new diplomacy record (diplomacy list empty)
-        db.update_diplomacy(match, status=status_n, description=description)
+        await asyncio.to_thread(db.update_diplomacy, match, status=status_n, description=description)
         await interaction.followup.send(tr("diplomacy.created", country=match))
 
     @app_commands.command(name="remove_diplomacy", description="Remove an entry from a country's diplomacy list (government only).")
@@ -300,7 +302,7 @@ class Diplomacy(commands.Cog):
             await interaction.response.send_message(tr("diplomacy.country_not_found", country=country_name), ephemeral=True)
             return
 
-        ok = db.remove_diplomacy_entry(match, position)
+        ok = await asyncio.to_thread(db.remove_diplomacy_entry, match, position)
         if not ok:
             await interaction.response.send_message(tr("diplomacy.remove_failed", position=position, country=match), ephemeral=True)
         else:
@@ -326,7 +328,7 @@ class Diplomacy(commands.Cog):
             await interaction.followup.send(tr("diplomacy.country_not_found", country=country_name), ephemeral=True)
             return
 
-        ok = db.delete_diplomacy(match)
+        ok = await asyncio.to_thread(db.delete_diplomacy, match)
         if not ok:
             await interaction.followup.send(tr("diplomacy.no_record", country=match), ephemeral=True)
         else:

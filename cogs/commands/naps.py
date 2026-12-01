@@ -56,10 +56,14 @@ class NAPs(commands.Cog):
             role.id in gov_ids for role in getattr(member, "roles", [])
         )
 
-    def _refresh_nap_monitor_cache(self):
+    async def _refresh_nap_monitor_cache(self):
+        """Give the NAP monitor the current NAP list, read in a thread so the event loop never blocks.
+
+        The monitor's state is still changed here on the event loop, not in the worker thread.
+        """
         monitor = self.bot.get_cog("NAPMonitorJob")
         if monitor and hasattr(monitor, "refresh_naps"):
-            monitor.refresh_naps()
+            monitor.refresh_naps(await asyncio.to_thread(db.get_all_naps))
 
     def _remove_from_nap_monitor_cache(self, country_a_id: str, country_b_id: str):
         monitor = self.bot.get_cog("NAPMonitorJob")
@@ -141,7 +145,8 @@ class NAPs(commands.Cog):
             return
 
         created_at = interaction.created_at.date().isoformat()
-        added = db.add_nap(first, second, created_at)
+        # utils.db is synchronous (SQLite or DynamoDB over the network), so it runs off the event loop
+        added = await asyncio.to_thread(db.add_nap, first, second, created_at)
         first_name = first.get("name")
         second_name = second.get("name")
         if not added:
@@ -150,7 +155,7 @@ class NAPs(commands.Cog):
             )
             return
 
-        self._refresh_nap_monitor_cache()
+        await self._refresh_nap_monitor_cache()
         await interaction.followup.send(tr("naps.added", first=first_name, second=second_name))
 
     @nap.command(name="remove", description="Remove a non-aggression pact.")
@@ -177,7 +182,7 @@ class NAPs(commands.Cog):
             await interaction.followup.send(tr("naps.countries_not_found"))
             return
 
-        removed = db.remove_nap(first["_id"], second["_id"])
+        removed = await asyncio.to_thread(db.remove_nap, first["_id"], second["_id"])
         if not removed:
             await interaction.followup.send(
                 tr("naps.not_exists", first=first["name"], second=second["name"])
@@ -198,7 +203,7 @@ class NAPs(commands.Cog):
             return
 
         await interaction.response.defer(ephemeral=True)
-        naps = db.get_all_naps()
+        naps = await asyncio.to_thread(db.get_all_naps)
         embed = discord.Embed(title=tr("naps.list_title"), color=discord.Color.blue())
         if not naps:
             embed.description = tr("naps.list_empty")

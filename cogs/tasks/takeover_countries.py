@@ -1,9 +1,14 @@
+import time
+
 from discord.ext import commands, tasks
 import discord
 from utils.api import warera
 from utils.db import init_db
 from utils.i18n import Translator, get_translator
 from config import config
+
+# the country list is re-read this often, so countries added to the game are checked too
+COUNTRY_REFRESH_SECONDS = 60 * 60
 
 # the three fixed minister seats that v0.28.1 (2026-11-07) replaced with `ministers`; a few
 # governments still carry them next to the new list [observed 2026-11-07]
@@ -39,6 +44,10 @@ class TakeoverCountriesJob(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self.countries = None
+        self._countries_at = 0.0
+        # {country id: name} of the empty countries last posted (None before the first check), so an
+        # unchanged list is not posted again every run; in memory only, a restart posts the list once more
+        self._posted: dict[str, str] | None = None
         try:
             init_db()
         except Exception:
@@ -53,14 +62,21 @@ class TakeoverCountriesJob(commands.Cog):
     
     @tasks.loop(minutes=5)
     async def takeover_countries(self):
-        """Parses all countries of the server and posts any country that can be taken over.
+        """Post the countries that can be taken over (empty government) when that list changes.
+
+        The country list is re-read every COUNTRY_REFRESH_SECONDS (a failed read keeps the old one). The
+        list is posted only when it differs from the last one posted. A country whose government failed to
+        load keeps the status it had, so a failed request neither drops it from the list nor re-posts it.
+        Nothing is posted while no country is empty.
         """
-        if self.countries is None:
-            self.countries = await self.get_countries()
+        if self.countries is None or time.monotonic() - self._countries_at >= COUNTRY_REFRESH_SECONDS:
+            countries = await self.get_countries()
+            if countries or self.countries is None:
+                self.countries = countries
+                self._countries_at = time.monotonic()
 
         guild = self.bot.get_guild(config['guild'])
         active_countries = config.get('active_countries', [])
-        empty_countries = []
         countries_list = self.countries or []
         to_check = []
         for country in countries_list:
@@ -70,16 +86,27 @@ class TakeoverCountriesJob(commands.Cog):
             to_check.append(country)
         # one batched request per 50 countries instead of one request per country
         governments = await warera.countries.get_governments([country['_id'] for country in to_check])
+        previous = self._posted or {}
+        empty: dict[str, str] = {}
         for country in to_check:
-            if is_empty_government(governments.get(country['_id'])):
-                empty_countries.append((country['name'], country['_id']))
-        # Always send an embed reporting the results (may be empty)
-        if len(empty_countries) == 0:
+            government = governments.get(country['_id'])
+            if government is None:
+                if country['_id'] in previous:
+                    empty[country['_id']] = country['name']
+            elif is_empty_government(government):
+                empty[country['_id']] = country['name']
+        if self._posted is not None and set(empty) == set(self._posted):
             return
+        if not empty:
+            self._posted = empty
+            return
+        empty_countries = [(name, country_id) for country_id, name in empty.items()]
         channel = guild.get_channel(config["channels"]["reports"]) if guild else None
         if channel:
             embed = self.build_takeover_embed(empty_countries, await get_translator(guild))
             await channel.send(embed=embed)
+            # remembered only once sent, so a missing channel or a failed send is retried next run
+            self._posted = empty
 
     @takeover_countries.before_loop
     async def before_takeover_countries(self):

@@ -573,7 +573,7 @@
             },
             "takeover_countries": {
                 "name": "takeover_countries — every 5 minutes",
-                "desc": "Scans countries and reports those that appear empty (no government/congress members), posting takeover opportunities to the public channel."
+                "desc": "Scans countries and reports those that appear empty (no government/congress members), posting takeover opportunities to the public channel. The list is posted again only when it changes."
             },
             "buff_monitor": {
                 "name": "buff_monitor — every 10 minutes",
