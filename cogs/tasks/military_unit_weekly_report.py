@@ -6,14 +6,13 @@ from datetime import datetime, time as dt_time, timedelta, timezone
 import discord
 from discord.ext import commands, tasks
 
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.common import country_with_flag, get_mu_destination, to_local
 from utils.i18n import Translator, get_translator
 
 logger = logging.getLogger(__name__)
 
-MU_BATTLE_TRACKER_INTERVAL_MINUTES = 60
 # the game week (and the MU weekly damage ranking) resets on Monday 00:00 UTC, so the report runs just before;
 # the schedule and week boundaries stay in UTC, only the times shown are converted to config.json "timezone"
 REPORT_TIME = dt_time(hour=23, minute=30, tzinfo=timezone.utc)
@@ -105,8 +104,9 @@ class MilitaryUnitWeeklyReportJob(commands.Cog):
     # Battles: MU damage and money per battle, collected as battles end
     # ------------------------------------------------------------------
 
-    @tasks.loop(minutes=MU_BATTLE_TRACKER_INTERVAL_MINUTES)
+    @tasks.loop(**task_interval("mu_battle_tracker"))
     async def mu_battle_tracker(self):
+        """Collect this week's newly ended battles on every tick of the ``task_intervals.mu_battle_tracker`` loop."""
         await self._collect_battles(_week_start(datetime.now(timezone.utc)))
 
     @mu_battle_tracker.before_loop

@@ -22,7 +22,7 @@ import discord
 from discord.ext import commands, tasks
 
 from cogs.tasks.military_unit_daily_report import _pill_settings, pill_state
-from config import config
+from config import config, task_interval
 from utils import contests as cx
 from utils import db
 from utils.api import warera
@@ -31,7 +31,6 @@ from utils.i18n import Translator, get_translator
 
 logger = logging.getLogger(__name__)
 
-TICK_MINUTES = 1
 REFRESH_EVERY = timedelta(hours=1)
 # a start or day rollover whose refresh missed some units or members is retried this often, for at most RETRY_FOR
 RETRY_EVERY = timedelta(minutes=5)
@@ -69,7 +68,7 @@ class ContestTrackerJob(commands.Cog):
         """Stop the loop."""
         self.contest_tracker.cancel()
 
-    @tasks.loop(minutes=TICK_MINUTES)
+    @tasks.loop(**task_interval("contest_tracker"))
     async def contest_tracker(self):
         """Do whatever each stored contest is due for (see the module docstring)."""
         async with cx.CONTEST_LOCK:

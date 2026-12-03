@@ -42,16 +42,15 @@ from discord.ext import commands, tasks
 
 from cogs.commands.mu_order_alignment import COUNTRY_NAME
 from cogs.tasks.military_unit_contract_monitor import parse_iso
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.i18n import Translator, get_translator
 
 logger = logging.getLogger(__name__)
 
 REPOST_INTERVAL = timedelta(hours=1)
-# the loop's tick: after a failed API read (or a restart while the API is down, when the old post's buttons
-# answer "not ready") the list is retried within this many minutes
-CHECK_MINUTES = 5
+# the loop's tick is config.json task_intervals.welcome_gifts: after a failed API read (or a restart while the
+# API is down, when the old post's buttons answer "not ready") the list is retried within one tick
 # a tick that lands a little early still counts as a full hour
 CHECK_SLACK = timedelta(minutes=1)
 # community choice (user, 2026-11-23): players who stopped below level 7 are rarely worth a gift
@@ -408,7 +407,7 @@ class WelcomeGiftsJob(commands.Cog):
         if self.bot is not None:
             self.bot.remove_dynamic_items(ClaimButton, ReleaseButton, PageButton)
 
-    @tasks.loop(minutes=CHECK_MINUTES)
+    @tasks.loop(**task_interval("welcome_gifts"))
     async def welcome_gifts(self):
         """Repost the newcomer list in the recruitment channel once an hour, retrying failed reads sooner.
 
@@ -490,7 +489,7 @@ class WelcomeGiftsJob(commands.Cog):
             if not self._recovered and not await self._recover(channel):
                 return "could not read the recruitment channel history"
         now = datetime.now(timezone.utc)
-        # the loop ticks every CHECK_MINUTES so a failed read is retried soon; a successful post waits
+        # the loop ticks every task_intervals.welcome_gifts so a failed read is retried soon; a successful post waits
         # REPOST_INTERVAL
         if not forced and self._posted_at is not None and now - self._posted_at < REPOST_INTERVAL - CHECK_SLACK:
             return None

@@ -36,7 +36,7 @@ from discord.ext import commands, tasks
 
 from cogs.tasks.fight_ready import ready_state
 from cogs.tasks.military_unit_contract_monitor import parse_iso
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.common import get_mu_destination
 from utils.computational import is_economy_build
@@ -44,7 +44,6 @@ from utils.i18n import Translator, get_translator
 
 logger = logging.getLogger(__name__)
 
-MU_HELP_INTERVAL_MINUTES = 1
 THREAD_KEY = "helpRequestsId"
 # messages read per thread after a restart to find the posts made before it (one post per member at most,
 # plus whatever members write in the thread)
@@ -209,7 +208,7 @@ class MuHelpRequestsJob(commands.Cog):
         """Stop the loop when the cog is unloaded."""
         self.mu_help_requests.cancel()
 
-    @tasks.loop(minutes=MU_HELP_INTERVAL_MINUTES)
+    @tasks.loop(**task_interval("mu_help_requests"))
     async def mu_help_requests(self):
         """Post new help requests and delete replaced ones in every help-requests thread (see the module docstring).
 

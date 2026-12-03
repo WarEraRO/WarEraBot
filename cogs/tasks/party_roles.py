@@ -1,6 +1,6 @@
 """Political party role sync: gives each member the server role of the in-game party they belong to.
 
-Every ``PARTY_ROLES_INTERVAL_HOURS`` the job reads every party in ``config.json`` ``political_parties``
+Every ``task_intervals.party_roles`` (config.json) the job reads every party in ``config.json`` ``political_parties``
 (one batched ``party.getById`` request: each party lists all its members' user ids), so no per-player
 fetch is needed to know who is in which party. Each entry maps the party ``id`` to a member role
 (``roleId``) and a leader role (``leaderId``):
@@ -22,14 +22,13 @@ import logging
 import discord
 from discord.ext import commands, tasks
 
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.db import get_api_ids_by_discord_id
 from utils.i18n import Translator, get_translator
 
 logger = logging.getLogger(__name__)
 
-PARTY_ROLES_INTERVAL_HOURS = 1
 EMBED_LIMIT = 4000   # the user's cap per report embed (Discord allows 6000)
 FIELD_LIMIT = 1024   # Discord's limit per field value
 MAX_FIELDS = 25      # Discord's limit of fields per embed
@@ -160,7 +159,7 @@ class PartyRolesJob(commands.Cog):
         """Stop the sync loop when the cog is unloaded."""
         self.party_roles.cancel()
 
-    @tasks.loop(hours=PARTY_ROLES_INTERVAL_HOURS)
+    @tasks.loop(**task_interval("party_roles"))
     async def party_roles(self):
         """Sync the configured party member and leader roles of every citizen, newbie and party-role holder.
 

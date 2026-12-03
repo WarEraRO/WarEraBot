@@ -9,12 +9,11 @@ import discord
 from aiohttp import ClientError
 from discord.ext import commands, tasks
 
-from config import config
+from config import config, task_interval
 
 
 logger = logging.getLogger(__name__)
 
-REDDIT_CHECK_INTERVAL_MINUTES = 5
 SUBREDDIT = "RomaniaWarEra"
 POST_LIMIT = 100
 NOTIFIED_POST_CACHE_LIMIT = 100
@@ -62,7 +61,7 @@ class RedditMonitorJob(commands.Cog):
             self._session = aiohttp.ClientSession()
         return self._session
 
-    @tasks.loop(minutes=REDDIT_CHECK_INTERVAL_MINUTES)
+    @tasks.loop(**task_interval("reddit_monitor"))
     async def reddit_monitor(self):
         """Post newly discovered r/RomaniaWarEra submissions to reddit.
 

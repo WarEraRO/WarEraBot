@@ -3,15 +3,15 @@ from discord.ext import commands, tasks
 from utils.api import warera
 from utils.db import init_db, find_api_id_by_display_name, find_api_id_by_discord_username, find_api_id_by_discord_id, get_api_ids_by_discord_id, save_user
 from utils.i18n import get_translator
-from config import config
+from config import config, task_interval, task_interval_seconds
 from datetime import datetime, timezone, timedelta
 
 # how long to wait before re-checking users with no active buff/debuff
 DEFAULT_SKIP_HOURS = 1
 # minutes before buff end to notify the user
 NOTIFY_THRESHOLD_MINUTES = 30
-# how often the buff monitor runs (minutes) — keep in sync with @tasks.loop(minutes=...)
-BUFF_MONITOR_INTERVAL_MINUTES = 10
+# how often the buff monitor runs (minutes), from config.json task_intervals.buff_monitor
+BUFF_MONITOR_INTERVAL_MINUTES = task_interval_seconds("buff_monitor") / 60
 # effective notify threshold to account for the monitor interval so users are
 # guaranteed to be notified at least NOTIFY_THRESHOLD_MINUTES before expiry
 EFFECTIVE_NOTIFY_MINUTES = NOTIFY_THRESHOLD_MINUTES
@@ -52,7 +52,7 @@ class BuffMonitorJob(commands.Cog):
         """The user-record keys that a save of this member, or a lookup resolving to `api_id`, depends on."""
         return {('discord_id', str(member.id)), ('display_name', member.display_name), ('discord_username', member.name), ('api_id', api_id)}
 
-    @tasks.loop(minutes=10)
+    @tasks.loop(**task_interval("buff_monitor"))
     async def buff_monitor(self):
         """Warn fighter members whose buff is about to expire.
 

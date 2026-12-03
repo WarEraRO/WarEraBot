@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 import discord
 from discord.ext import commands, tasks
 
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.common import country_flag, get_mu_destination
 from utils.computational import is_economy_build
@@ -16,7 +16,6 @@ from utils.i18n import Translator, get_translator
 
 logger = logging.getLogger(__name__)
 
-MU_CONTRACT_MONITOR_INTERVAL_SECONDS = 30
 # won contracts are scanned by createdAt; auctions last 5-25 minutes, so 3h comfortably covers the loop
 # interval plus a long run of failed fetches
 CONTRACT_LOOKBACK = timedelta(hours=3)
@@ -186,7 +185,7 @@ class MilitaryUnitContractMonitorJob(commands.Cog):
     def cog_unload(self):
         self.mu_contract_monitor.cancel()
 
-    @tasks.loop(seconds=MU_CONTRACT_MONITOR_INTERVAL_SECONDS)
+    @tasks.loop(**task_interval("mu_contract_monitor"))
     async def mu_contract_monitor(self):
         """Post an embed for each mercenary contract a configured MU has newly won.
 

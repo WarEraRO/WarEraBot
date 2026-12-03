@@ -7,7 +7,8 @@ member of the configured military units, so Romanians holding another citizenshi
 carries the player's first and last hit in that round (`createdAt` / `updatedAt`), which places the damage in time.
 
 Ended battles lose their `countryOrders` and `battleOrder.getByBattle` returns nothing for them, so the cog keeps
-its own in-memory record of when Romania's orders were up: a 5-minute tracker loop reads the active battles and
+its own in-memory record of when Romania's orders were up: a tracker loop (every 5 minutes by default, set by
+`task_intervals.order_tracker` in config.json) reads the active battles and
 stores, per battle side, the stretches of time an order was seen, plus the stretches the tracker itself was running
 (coverage). Nothing is stored in the database; a restart starts both records again, and damage the records can't
 place shows as unknown.
@@ -41,13 +42,15 @@ from cogs.commands.damage import _BuildPager
 from cogs.commands.mu_order_alignment import COUNTRY_NAME, SIDES, _opposite
 from cogs.commands.pills import _unit_ids
 from cogs.tasks.military_unit_daily_report import _fmt_short
+from config import task_interval, task_interval_seconds
 from utils.api import warera
 from utils.common import country_flag, to_local
 from utils.i18n import Translator, get_translator
 
 logger = logging.getLogger(__name__)
 
-TRACK_MINUTES = 5
+# how often the order tracker runs (minutes), from config.json task_intervals.order_tracker
+TRACK_MINUTES = task_interval_seconds("order_tracker") / 60
 # an order or a tracker run seen at time t covers [t - SLACK, t + SLACK]: it was there somewhere between two runs
 SLACK = timedelta(minutes=TRACK_MINUTES)
 # two sightings further apart than this start a new stretch (an order taken down and put back, a bot restart)
@@ -182,7 +185,7 @@ class PlayerAlignment(commands.Cog):
         if self._mu_names_task and not self._mu_names_task.done():
             self._mu_names_task.cancel()
 
-    @tasks.loop(minutes=TRACK_MINUTES)
+    @tasks.loop(**task_interval("order_tracker"))
     async def order_tracker(self):
         """Record Romania's current orders and, right after the reset, snapshot the rounds running across it."""
         try:

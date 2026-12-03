@@ -5,7 +5,7 @@ import discord
 from utils.api import warera
 from utils.db import init_db
 from utils.i18n import Translator, get_translator
-from config import config
+from config import config, task_interval
 
 # the country list is re-read this often, so countries added to the game are checked too
 COUNTRY_REFRESH_SECONDS = 60 * 60
@@ -60,7 +60,7 @@ class TakeoverCountriesJob(commands.Cog):
     async def get_countries(self):
         return await warera.countries.get_all()
     
-    @tasks.loop(minutes=5)
+    @tasks.loop(**task_interval("takeover_countries"))
     async def takeover_countries(self):
         """Post the countries that can be taken over (empty government) when that list changes.
 

@@ -14,13 +14,11 @@ from discord.ext import commands, tasks
 from cogs.commands.mu_order_alignment import BATTLE_LINK, SIDES, _opposite
 from cogs.tasks.bounty_alerts import _amount, friendly_countries
 from cogs.tasks.military_unit_contract_monitor import format_amount
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.db import init_db
 from utils.i18n import get_translator
 
-# how often the bounty monitor runs (minutes)
-BOUNTY_MONITOR_INTERVAL_MINUTES = 1
 # minimum pay per 1k damage for a bounty of a country that is not friendly to be posted
 MIN_PUBLIC_RATE = 0.1
 
@@ -68,7 +66,7 @@ class BountyMonitorJob(commands.Cog):
     def cog_unload(self):
         self.bounty_monitor.cancel()
 
-    @tasks.loop(minutes=BOUNTY_MONITOR_INTERVAL_MINUTES)
+    @tasks.loop(**task_interval("bounty_monitor"))
     async def bounty_monitor(self):
         """Post the active battles' new or changed bounties to the bounties channel.
 

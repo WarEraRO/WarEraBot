@@ -6,7 +6,7 @@ import time
 import discord
 from discord.ext import commands, tasks
 
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.common import country_flag, country_with_flag
 from utils.i18n import Translator, get_translator
@@ -14,7 +14,6 @@ from utils.i18n import Translator, get_translator
 
 logger = logging.getLogger(__name__)
 
-BATTLE_ORDER_MONITOR_INTERVAL_MINUTES = 5
 ROMANIA_NAME = "Romania"
 BATTLE_LINK_RE = re.compile(r"https?://app\.warera\.io/battle/([A-Za-z0-9]+)")
 REGION_CACHE_TTL_SECONDS = 60 * 60
@@ -43,8 +42,9 @@ class BattleOrderMonitorJob(commands.Cog):
     def cog_unload(self):
         self.battle_order_monitor.cancel()
 
-    @tasks.loop(minutes=BATTLE_ORDER_MONITOR_INTERVAL_MINUTES)
+    @tasks.loop(**task_interval("battle_order_monitor"))
     async def battle_order_monitor(self):
+        """Run check_orders on every tick of the ``task_intervals.battle_order_monitor`` loop, posting new orders."""
         await self.check_orders(notify=True)
 
     @battle_order_monitor.before_loop

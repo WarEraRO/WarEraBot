@@ -23,7 +23,7 @@ from discord.ext import commands, tasks
 
 from cogs.tasks.gov_rankings import battles_in_window
 from cogs.tasks.military_unit_daily_report import _pill_settings, pill_state
-from config import config
+from config import config, task_interval
 from utils import db
 from utils import mu_challenge as mc
 from utils.api import warera
@@ -33,7 +33,6 @@ from utils.i18n import Translator
 
 logger = logging.getLogger(__name__)
 
-TICK_MINUTES = 1
 REFRESH_EVERY = timedelta(hours=1)
 # won contracts turn "won" up to the auction's max duration (25 min) after createdAt, so each scan overlaps the last
 CONTRACT_SCAN_OVERLAP = timedelta(hours=2)
@@ -66,7 +65,7 @@ class MuChallengeJob(commands.Cog):
         """Stop the loop."""
         self.mu_challenge_tracker.cancel()
 
-    @tasks.loop(minutes=TICK_MINUTES)
+    @tasks.loop(**task_interval("mu_challenge_tracker"))
     async def mu_challenge_tracker(self):
         """Refresh each running challenge when due and post its article at the cut-off (see the module docstring)."""
         async with mc.CHALLENGE_LOCK:

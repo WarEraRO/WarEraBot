@@ -3,7 +3,7 @@ from discord.ext import commands, tasks
 from utils.api import warera
 from utils.db import init_db, save_user, find_api_id_by_display_name, find_api_id_by_discord_username, find_api_id_by_discord_id, get_api_ids_by_discord_id
 from utils.i18n import Translator, get_translator
-from config import config
+from config import config, task_interval
 import discord
 
 class UnidentifiedMembersJob(commands.Cog):
@@ -35,10 +35,11 @@ class UnidentifiedMembersJob(commands.Cog):
                 api_id = find_api_id_by_discord_id(member.id)
         return api_id or find_api_id_by_display_name(member.display_name) or find_api_id_by_discord_username(member.name)
 
-    @tasks.loop(hours=6)
+    @tasks.loop(**task_interval("unidentified_members"))
     async def unidentified_members(self):
-        """Parses all members of the server that hold the citizen role and checks
-           if their server nickname matches the one from the game.
+        """Check that citizen and newbie members' server nicknames match their in-game names.
+
+        Runs every ``task_intervals.unidentified_members`` (config.json).
         """
         guild = self.bot.get_guild(config['guild'])
         citizen = guild.get_role(config['roles']['citizen'])

@@ -4,12 +4,13 @@ from discord.ext import commands, tasks
 from utils.api import warera
 from utils.db import init_db, get_api_ids_by_discord_id
 from utils.i18n import Translator, get_translator
-from config import config
+from config import config, task_interval
 import discord
 
 # How long a member who moved to another configured MU keeps the old MU's role, so players who switch
 # back and forth between two MUs don't lose and regain it every run. Counted from the run that first
-# saw the move; with the 3-hour loop the role goes on the eighth run after that one. The tolerance
+# saw the move; with the default 3-hour loop (config.json task_intervals.military_unit_roles) the role
+# goes on the eighth run after that one. The tolerance
 # absorbs small differences in run start times so a run exactly 24 hours later still removes it.
 MU_ROLE_GRACE = timedelta(hours=24)
 MU_ROLE_GRACE_TOLERANCE = timedelta(minutes=10)
@@ -30,7 +31,7 @@ class MilitaryUnitRolesJob(commands.Cog):
     def cog_unload(self):
         self.military_unit_roles.cancel()
 
-    @tasks.loop(hours=3)
+    @tasks.loop(**task_interval("military_unit_roles"))
     async def military_unit_roles(self):
         """Sync the configured MU server roles of every citizen and newbie member.
 
