@@ -345,11 +345,16 @@ class MuChallengeJob(commands.Cog):
             (mu_id, battle_id): sorted(set(units[mu_id].get("members") or {}) | takers.get((mu_id, battle_id), set()))
             for mu_id, battle_id, _payout, _ended in pending
         }
-        summaries = await asyncio.gather(*(
-            warera.battles.get_loot_summaries(battle_id, people[(mu_id, battle_id)]) for mu_id, battle_id, _, _ in pending
-        ))
-        for (mu_id, battle_id, _payout, ended), found in zip(pending, summaries):
-            paid = sum(float((s or {}).get("totalMoneyFromContract") or 0) for s in found.values())
+        # one batched read over every pending (MU, battle) instead of one call per pair; a player with no hits
+        # (None) or whose call failed (missing) adds nothing, as before
+        found = await warera.battles.get_loot_summaries_many(
+            [(battle_id, uid) for mu_id, battle_id, _, _ in pending for uid in people[(mu_id, battle_id)]]
+        )
+        for mu_id, battle_id, _payout, ended in pending:
+            paid = sum(
+                float((found.get((battle_id, uid)) or {}).get("totalMoneyFromContract") or 0)
+                for uid in people[(mu_id, battle_id)]
+            )
             units[mu_id].setdefault("contract_paid", {})[battle_id] = paid
             if ended and (paid > 0 or now - ended_ids[battle_id] >= SETTLE_AFTER):
                 settled.add(f"{mu_id}:{battle_id}")

@@ -34,8 +34,14 @@ class NAPMonitorJob(commands.Cog):
     def cog_unload(self):
         self.monitor_nap.cancel()
 
-    def refresh_naps(self):
-        self.naps = get_all_naps()
+    def refresh_naps(self, naps: list[dict] | None = None):
+        """Replace the cached NAP list and forget the reported violations, so they are checked again.
+
+        Args:
+            naps: The NAP records, already read by the caller (which reads them off the event loop),
+                or None to read them here with a blocking `get_all_naps()` call.
+        """
+        self.naps = get_all_naps() if naps is None else naps
         self.reported_violations.clear()
 
     def remove_cached_nap(self, country_a_id: str, country_b_id: str):

@@ -423,12 +423,21 @@ class ContestTrackerJob(commands.Cog):
         for contract in state.get("contracts", {}).values():
             expected[contract["battle"]] = expected.get(contract["battle"], 0.0) + float(contract.get("payout") or 0)
             latest[contract["battle"]] = max(latest.get(contract["battle"], ""), contract.get("createdAt") or "")
-        for battle_id, payout in expected.items():
-            if battles.get(battle_id, {}).get("done") or not fighters:
-                continue
-            summaries = await warera.battles.get_loot_summaries(battle_id, fighters)
+        todo = {
+            battle_id: payout for battle_id, payout in expected.items()
+            if fighters and not battles.get(battle_id, {}).get("done")
+        }
+        # one batched read over every unsettled battle instead of one request per battle; a pair with no hits
+        # (None) or whose call failed (missing) counts as no contract money, as before
+        found = await warera.battles.get_loot_summaries_many(
+            [(battle_id, uid) for battle_id in todo for uid in fighters]
+        )
+        for battle_id, payout in todo.items():
             paid = 0.0
-            for uid, summary in summaries.items():
+            for uid in fighters:
+                summary = found.get((battle_id, uid))
+                if not summary:
+                    continue
                 money = float(summary.get("totalMoneyFromContract") or 0)
                 if money > 0:
                     players[uid].setdefault("contract_money", {})[battle_id] = money

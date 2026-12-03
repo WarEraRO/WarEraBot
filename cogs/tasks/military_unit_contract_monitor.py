@@ -16,8 +16,9 @@ from utils.i18n import Translator, get_translator
 
 logger = logging.getLogger(__name__)
 
-MU_CONTRACT_MONITOR_INTERVAL_MINUTES = 5
-# won contracts are scanned by createdAt; auctions last 5-25 minutes, so 3h comfortably covers a 5-minute loop
+MU_CONTRACT_MONITOR_INTERVAL_SECONDS = 30
+# won contracts are scanned by createdAt; auctions last 5-25 minutes, so 3h comfortably covers the loop
+# interval plus a long run of failed fetches
 CONTRACT_LOOKBACK = timedelta(hours=3)
 # posted contract IDs are forgotten after this long, once the contract's round/battle has finished
 POSTED_RETENTION_SECONDS = 18 * 60 * 60
@@ -185,7 +186,7 @@ class MilitaryUnitContractMonitorJob(commands.Cog):
     def cog_unload(self):
         self.mu_contract_monitor.cancel()
 
-    @tasks.loop(minutes=MU_CONTRACT_MONITOR_INTERVAL_MINUTES)
+    @tasks.loop(seconds=MU_CONTRACT_MONITOR_INTERVAL_SECONDS)
     async def mu_contract_monitor(self):
         """Post an embed for each mercenary contract a configured MU has newly won.
 
