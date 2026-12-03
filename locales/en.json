@@ -592,7 +592,7 @@
                 "desc": "Checks active mercenary contract auctions and posts new or updated contracts to the public channel."
             },
             "mu_contract_monitor": {
-                "name": "mu_contract_monitor — every 5 minutes",
+                "name": "mu_contract_monitor — every 30 seconds",
                 "desc": "Posts an embed in a military unit's contracts thread (threadIds.contractsId) or channel when that MU wins a mercenary contract: battle, minimum damage, pay per 1k damage, total payout, estimated time left and score. Pings the members subscribed with /subscribe contracts who are in that MU at that moment, are on a fight build, have health 10+ or hunger left and are not in debuff. An MU whose config entry sets contractsPingRole: true gets its roleId tagged instead of its subscribers. Subscribers who left the server are unsubscribed."
             },
             "loot_alerts": {

@@ -595,7 +595,7 @@
                 "desc": "Verifică licitațiile active de contracte de mercenari și postează contractele noi sau actualizate."
             },
             "mu_contract_monitor": {
-                "name": "mu_contract_monitor — la fiecare 5 minute",
+                "name": "mu_contract_monitor — la fiecare 30 de secunde",
                 "desc": "Postează un embed în firul de contracte al unității militare (threadIds.contractsId) sau în canalul ei când MU-ul câștigă un contract de mercenari: bătălia, damage-ul minim, plata la 1k damage, plata totală, timpul estimat rămas și scorul. Menționează membrii abonați cu /subscribe contracts care sunt în acel MU în acel moment, au build de luptă, au viață 10+ sau foame rămasă și nu sunt în debuff. Un MU care are contractsPingRole: true în config primește mențiune pe roleId în locul abonaților. Abonații care au părăsit serverul sunt dezabonați."
             },
             "loot_alerts": {
