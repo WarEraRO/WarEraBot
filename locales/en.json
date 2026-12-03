@@ -589,7 +589,7 @@
             },
             "mercenary_contracts": {
                 "name": "mercenary_contracts — every 1 minute",
-                "desc": "Checks active mercenary contract auctions and posts new or updated contracts to the public channel."
+                "desc": "Checks active mercenary contract auctions and posts new or updated contracts to the public channel. Every 15 seconds it also checks the auctions whose end time has passed (a last-minute bid moves it) and, when an MU took the contract, replies with the MU, pay per 1k and total payout. Auctions that end without a winner get no notice."
             },
             "mu_contract_monitor": {
                 "name": "mu_contract_monitor — every 30 seconds",
@@ -1156,7 +1156,8 @@
         }
     },
     "mercenary_contracts": {
-        "posted": "**[CONTRACT]** {country} posted a {initial}/{budget} contract for {side} side — [View Battle]({link})"
+        "posted": "**[CONTRACT]** {country} posted a {initial}/{budget} contract for {side} side — [View Battle]({link})",
+        "won": "**[CONTRACT WON]** {mu} took {country}'s {per_k}/{payout} contract for {side} side — [View Battle]({link})"
     },
     "skill_roles": {
         "title": "Skill Roles Updated",

@@ -592,7 +592,7 @@
             },
             "mercenary_contracts": {
                 "name": "mercenary_contracts — la fiecare minut",
-                "desc": "Verifică licitațiile active de contracte de mercenari și postează contractele noi sau actualizate."
+                "desc": "Verifică licitațiile active de contracte de mercenari și postează contractele noi sau actualizate. La fiecare 15 secunde verifică și licitațiile al căror termen a trecut (o ofertă în ultimul minut îl mută) și, când un MU a luat contractul, răspunde cu MU-ul, plata la 1k și plata totală. Licitațiile încheiate fără câștigător nu primesc mesaj."
             },
             "mu_contract_monitor": {
                 "name": "mu_contract_monitor — la fiecare 30 de secunde",
@@ -1165,7 +1165,8 @@
         }
     },
     "mercenary_contracts": {
-        "posted": "**[CONTRACT]** {country} a publicat un contract {initial}/{budget} pentru {side} — [Vezi bătălia]({link})"
+        "posted": "**[CONTRACT]** {country} a publicat un contract {initial}/{budget} pentru {side} — [Vezi bătălia]({link})",
+        "won": "**[CONTRACT CÂȘTIGAT]** {mu} a câștigat contractul {per_k}/{payout} publicat de {country} pentru {side} — [Vezi bătălia]({link})"
     },
     "skill_roles": {
         "title": "Roluri de abilități actualizate",
