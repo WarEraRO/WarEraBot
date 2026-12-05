@@ -12,7 +12,7 @@ from cogs.tasks.bounty_alerts import THREAD_KEY as BOUNTY_THREAD_KEY
 from cogs.tasks.bounty_alerts import bounty_units
 from cogs.tasks.loot_alerts import SUBSCRIPTION_JOB as LOOT_SUBSCRIPTION_JOB
 from cogs.tasks.loot_alerts import SUBSCRIPTION_TARGET as LOOT_SUBSCRIPTION_TARGET
-from cogs.tasks.buff_monitor import REGEN_SUBSCRIPTION_JOB, REGEN_SUBSCRIPTION_TARGET
+from cogs.tasks.buff_monitor import REGEN_SUBSCRIPTION_JOB, REGEN_SUBSCRIPTION_TARGET, REGEN_WARNING_LEAD_MINUTES
 from cogs.tasks.military_unit_contract_monitor import (
     SUBSCRIPTION_JOB,
     SUBSCRIPTION_TARGET,
@@ -261,8 +261,11 @@ class Subscriptions(commands.Cog):
             logger.exception("Could not save the regen overflow subscription of %s", interaction.user.id)
             await interaction.followup.send(tr("subscriptions.failed"), ephemeral=True)
             return
-        key = "subscriptions.regen_subscribed" if created else "subscriptions.regen_already_subscribed"
-        await interaction.followup.send(tr(key), ephemeral=True)
+        if created:
+            text = tr.plural("subscriptions.regen_subscribed", REGEN_WARNING_LEAD_MINUTES)
+        else:
+            text = tr("subscriptions.regen_already_subscribed")
+        await interaction.followup.send(text, ephemeral=True)
 
     # ------------------------------------------------------------------ /unsubscribe regen
 

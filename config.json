@@ -23,6 +23,7 @@
         "order_tracker": { "minutes": 5 },
         "party_roles": { "hours": 1 },
         "reddit_monitor": { "minutes": 5 },
+        "regen_overflow": { "minutes_before_hour": 10 },
         "skill_roles": { "hours": 1 },
         "takeover_countries": { "minutes": 5 },
         "unidentified_members": { "hours": 6 },

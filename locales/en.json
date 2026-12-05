@@ -463,7 +463,7 @@
             },
             "subscriptions_regen": {
                 "name": "/subscribe regen | /unsubscribe regen",
-                "desc": "Get a DM about 10 minutes before each hourly regen when it would push your health, hunger or energy over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so you can spend it first instead of losing the regen. Each bar is reported once when it starts overflowing, and not again until it no longer would. Health and hunger are not checked while your debuff lasts. Any player may subscribe; your Discord account must be linked to your WarEra player, and you must accept DMs from this server's members. Leaving the server removes your subscription. Replies are only visible to you."
+                "desc": "Get a DM shortly before each hourly regen when it would push your health, hunger or energy over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so you can spend it first instead of losing the regen. Each bar is reported once when it starts overflowing, and not again until it no longer would. Health and hunger are not checked while your debuff lasts. Any player may subscribe; your Discord account must be linked to your WarEra player, and you must accept DMs from this server's members. Leaving the server removes your subscription. Replies are only visible to you."
             },
             "subscriptions_loot": {
                 "name": "/subscribe loot | /unsubscribe loot",
@@ -584,8 +584,8 @@
                 "desc": "Monitors fighter buffs and notifies users when their active pill buff is nearing expiration (uses an internal cache to avoid repeated notifications)."
             },
             "regen_overflow": {
-                "name": "regen_overflow — 10 minutes before every hour",
-                "desc": "Runs only while someone is subscribed with /subscribe regen. About 10 minutes before each hourly regen tick, checks each subscriber's health, hunger and energy and DMs them when the tick would push a bar over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so they can spend it first. A bar is reported once when it starts overflowing, and not again until it no longer would. Health and hunger are not checked while the player's debuff lasts past the tick. The first run after a bot restart sends nothing, subscribers who don't accept DMs are skipped, and subscribers who left the server are unsubscribed."
+                "name": "regen_overflow — shortly before every hour",
+                "desc": "Runs only while someone is subscribed with /subscribe regen. Shortly before each hourly regen tick (how many minutes before is set by `task_intervals.regen_overflow` in config.json), checks each subscriber's health, hunger and energy and DMs them when the tick would push a bar over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so they can spend it first. A bar is reported once when it starts overflowing, and not again until it no longer would. Health and hunger are not checked while the player's debuff lasts past the tick. The first run after a bot restart sends nothing, subscribers who don't accept DMs are skipped, and subscribers who left the server are unsubscribed."
             },
             "bounty_alerts": {
                 "name": "bounty_alerts — every minute",
@@ -1264,7 +1264,10 @@
         "loot_already_subscribed": "You are already subscribed to loot alerts.",
         "loot_not_subscribed": "You are not subscribed to loot alerts.",
         "loot_unsubscribed": "You will no longer get loot alerts.",
-        "regen_subscribed": "About 10 minutes before each hourly regen, you will get a DM when the regen would push your health, hunger or energy over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so you can spend it first. Each bar is reported once until it stops overflowing. Health and hunger are not checked while your debuff lasts. Accept DMs from this server's members to receive them. Use `/unsubscribe regen` to stop.",
+        "regen_subscribed": {
+            "one": "About {count} minute before each hourly regen, you will get a DM when the regen would push your health, hunger or energy over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so you can spend it first. Each bar is reported once until it stops overflowing. Health and hunger are not checked while your debuff lasts. Accept DMs from this server's members to receive them. Use `/unsubscribe regen` to stop.",
+            "other": "About {count} minutes before each hourly regen, you will get a DM when the regen would push your health, hunger or energy over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so you can spend it first. Each bar is reported once until it stops overflowing. Health and hunger are not checked while your debuff lasts. Accept DMs from this server's members to receive them. Use `/unsubscribe regen` to stop."
+        },
         "regen_already_subscribed": "You are already subscribed to regen warnings.",
         "regen_not_subscribed": "You are not subscribed to regen warnings.",
         "regen_unsubscribed": "You will no longer get regen warnings.",

@@ -15,7 +15,7 @@ from discord.ext import commands, tasks
 from utils.api import warera
 from utils.db import init_db, find_api_id_by_display_name, find_api_id_by_discord_username, find_api_id_by_discord_id, get_api_ids_by_discord_id, save_user, get_job_subscribers, remove_job_subscription
 from utils.i18n import get_translator
-from config import config, task_interval, task_interval_seconds
+from config import config, task_interval, task_interval_seconds, task_minutes_before_hour
 from datetime import datetime, timezone, timedelta, time as dt_time
 
 logger = logging.getLogger(__name__)
@@ -30,8 +30,9 @@ BUFF_MONITOR_INTERVAL_MINUTES = task_interval_seconds("buff_monitor") / 60
 # guaranteed to be notified at least NOTIFY_THRESHOLD_MINUTES before expiry
 EFFECTIVE_NOTIFY_MINUTES = NOTIFY_THRESHOLD_MINUTES
 
-# minutes before each hourly regen tick (on the hour, UTC) that regen_overflow runs
-REGEN_WARNING_LEAD_MINUTES = 10
+# minutes before each hourly regen tick (on the hour, UTC) that regen_overflow runs,
+# from config.json task_intervals.regen_overflow (minutes_before_hour)
+REGEN_WARNING_LEAD_MINUTES = task_minutes_before_hour("regen_overflow")
 # the bars that regenerate every hour, in the order the DM lists them
 REGEN_BARS = ("health", "hunger", "energy")
 # bars a fighter in debuff is expected to keep full (as in the MU daily report), so not checked then

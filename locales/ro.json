@@ -466,7 +466,7 @@
             },
             "subscriptions_regen": {
                 "name": "/subscribe regen | /unsubscribe regen",
-                "desc": "Primești un DM cu aproximativ 10 minute înainte de fiecare regenerare de la ora fixă când ți-ar trece viața, foamea sau energia peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le folosești înainte și să nu pierzi regenerarea. Fiecare bară e anunțată o singură dată când începe să depășească maximul și nu din nou până când nu l-ar mai depăși. Viața și foamea nu sunt verificate cât timp ești în debuff. Se poate abona orice jucător; contul tău de Discord trebuie să fie legat de jucătorul tău din WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
+                "desc": "Primești un DM cu puțin înainte de fiecare regenerare de la ora fixă când ți-ar trece viața, foamea sau energia peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le folosești înainte și să nu pierzi regenerarea. Fiecare bară e anunțată o singură dată când începe să depășească maximul și nu din nou până când nu l-ar mai depăși. Viața și foamea nu sunt verificate cât timp ești în debuff. Se poate abona orice jucător; contul tău de Discord trebuie să fie legat de jucătorul tău din WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
             },
             "subscriptions_loot": {
                 "name": "/subscribe loot | /unsubscribe loot",
@@ -587,8 +587,8 @@
                 "desc": "Urmărește buff-urile luptătorilor și îi anunță când buff-ul de la pastilă e pe cale să expire (folosește o memorie internă ca să nu repete notificările)."
             },
             "regen_overflow": {
-                "name": "regen_overflow — cu 10 minute înainte de fiecare oră",
-                "desc": "Rulează doar cât timp cineva e abonat cu /subscribe regen. Cu aproximativ 10 minute înainte de fiecare regenerare de la ora fixă, verifică viața, foamea și energia fiecărui abonat și îi trimite un DM când regenerarea i-ar trece o bară peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să o poată folosi înainte. O bară e anunțată o singură dată când începe să depășească maximul și nu din nou până când nu l-ar mai depăși. Viața și foamea nu sunt verificate cât timp debuff-ul jucătorului durează după ora fixă. Prima rulare după o repornire a botului nu trimite nimic, abonații care nu acceptă DM-uri sunt săriți, iar cei care au părăsit serverul sunt dezabonați."
+                "name": "regen_overflow — cu puțin înainte de fiecare oră",
+                "desc": "Rulează doar cât timp cineva e abonat cu /subscribe regen. Cu puțin înainte de fiecare regenerare de la ora fixă (câte minute înainte se setează în `task_intervals.regen_overflow` din config.json), verifică viața, foamea și energia fiecărui abonat și îi trimite un DM când regenerarea i-ar trece o bară peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să o poată folosi înainte. O bară e anunțată o singură dată când începe să depășească maximul și nu din nou până când nu l-ar mai depăși. Viața și foamea nu sunt verificate cât timp debuff-ul jucătorului durează după ora fixă. Prima rulare după o repornire a botului nu trimite nimic, abonații care nu acceptă DM-uri sunt săriți, iar cei care au părăsit serverul sunt dezabonați."
             },
             "bounty_alerts": {
                 "name": "bounty_alerts — în fiecare minut",
@@ -1275,7 +1275,11 @@
         "loot_already_subscribed": "Ești deja abonat la alertele de loot.",
         "loot_not_subscribed": "Nu ești abonat la alertele de loot.",
         "loot_unsubscribed": "Nu mai primești alerte de loot.",
-        "regen_subscribed": "Cu aproximativ 10 minute înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața, foamea sau energia peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Viața și foamea nu sunt verificate cât timp ești în debuff. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi.",
+        "regen_subscribed": {
+            "one": "Cu aproximativ {count} minut înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața, foamea sau energia peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Viața și foamea nu sunt verificate cât timp ești în debuff. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi.",
+            "few": "Cu aproximativ {count} minute înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața, foamea sau energia peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Viața și foamea nu sunt verificate cât timp ești în debuff. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi.",
+            "other": "Cu aproximativ {count} de minute înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața, foamea sau energia peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Viața și foamea nu sunt verificate cât timp ești în debuff. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi."
+        },
         "regen_already_subscribed": "Ești deja abonat la avertismentele de regenerare.",
         "regen_not_subscribed": "Nu ești abonat la avertismentele de regenerare.",
         "regen_unsubscribed": "Nu mai primești avertismente de regenerare.",
