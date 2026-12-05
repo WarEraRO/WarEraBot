@@ -54,7 +54,7 @@ from cogs.tasks.military_unit_contract_monitor import (
     round_eta,
 )
 from cogs.tasks.military_unit_daily_report import _fmt_short
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.common import country_with_flag
 from utils.computational import is_economy_build
@@ -63,8 +63,8 @@ from utils.i18n import Translator, get_translator
 
 logger = logging.getLogger(__name__)
 
-# one tick, so a round is looked at about 5 times while it is in the window
-LOOT_ALERT_INTERVAL_MINUTES = 2
+# with the default 2-minute tick (config.json task_intervals.loot_alert_monitor) a round is looked at about
+# 5 times while it is in the window
 ALERT_WINDOW = timedelta(minutes=10)
 COUNTRIES_TTL = 3600
 
@@ -183,7 +183,7 @@ class LootAlertJob(commands.Cog):
         """Stop the loop."""
         self.loot_alert_monitor.cancel()
 
-    @tasks.loop(minutes=LOOT_ALERT_INTERVAL_MINUTES)
+    @tasks.loop(**task_interval("loot_alert_monitor"))
     async def loot_alert_monitor(self):
         """DM the eligible subscribers the loot pools of the battles they hit whose round can end soon."""
         guild = self.bot.get_guild(config["guild"])

@@ -8,7 +8,7 @@ import discord
 from discord.ext import commands, tasks
 from bs4 import BeautifulSoup
 
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.common import country_with_flag
 from utils.db import get_api_ids_by_discord_id
@@ -17,7 +17,6 @@ from utils.i18n import get_translator
 
 logger = logging.getLogger(__name__)
 
-ARTICLE_CHECK_INTERVAL_MINUTES = 5
 ARTICLE_LIMIT = 100
 ARTICLE_BASE_URL = "https://app.warera.io/article"
 USER_BASE_URL = "https://app.warera.io/user"
@@ -401,7 +400,7 @@ class ArticleMentionJob(commands.Cog):
                 member_names.add(member.display_name.lower())
         return member_ids, member_names
 
-    @tasks.loop(minutes=ARTICLE_CHECK_INTERVAL_MINUTES)
+    @tasks.loop(**task_interval("article_mention"))
     async def article_mention(self):
         """Post newly discovered or edited articles by Romanian players, or by others about Romania.
 

@@ -31,7 +31,7 @@ import discord
 from discord.ext import commands, tasks
 
 from cogs.commands.mu_positions import _unicode_flag
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.common import get_government_rankings_channel, to_local
 from utils.computational import fight_percent, is_economy_build
@@ -61,7 +61,6 @@ WEALTH_TOP = 10
 # one bracket holding every level: every top is level-free (missing_that_matter takes brackets)
 ALL_LEVELS = ((0, None, None),)
 
-TRACKER_MINUTES = 15
 BATTLES_PER_STEP = 30
 # battles last at most ~1 day and are listed newest-created first, so a battle that ended in a window was
 # created at most this long before the window started
@@ -1009,7 +1008,7 @@ class GovRankingsJob(commands.Cog):
                 return None
             return self._snapshot(start, battle_ids, with_damage)
 
-    @tasks.loop(minutes=TRACKER_MINUTES)
+    @tasks.loop(**task_interval("gov_battle_tracker"))
     async def gov_battle_tracker(self):
         """Read a few newly ended battles of the current week and month, so the reports have little left."""
         try:

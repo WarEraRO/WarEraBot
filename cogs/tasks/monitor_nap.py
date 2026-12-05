@@ -5,7 +5,7 @@ import time
 import discord
 from discord.ext import commands, tasks
 
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.db import get_all_naps, init_db
 from utils.i18n import get_translator
@@ -13,7 +13,6 @@ from utils.i18n import get_translator
 
 logger = logging.getLogger(__name__)
 
-NAP_MONITOR_INTERVAL_HOURS = 1
 MU_COUNTRY_CACHE_TTL_SECONDS = 24 * 60 * 60
 
 
@@ -56,7 +55,7 @@ class NAPMonitorJob(commands.Cog):
         ]
         self.reported_violations.clear()
 
-    @tasks.loop(hours=NAP_MONITOR_INTERVAL_HOURS)
+    @tasks.loop(**task_interval("monitor_nap"))
     async def monitor_nap(self):
         """Check active battles for country or MU orders against configured NAPs.
 

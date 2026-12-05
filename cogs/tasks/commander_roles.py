@@ -4,7 +4,7 @@ from discord.ext import commands, tasks
 from utils.api import warera
 from utils.db import init_db, save_user, get_record_by_api_id, find_api_id_by_discord_id
 from utils.i18n import Translator, get_translator
-from config import config
+from config import config, task_interval
 import discord
 
 logger = logging.getLogger(__name__)
@@ -21,7 +21,7 @@ class CommanderRolesJob(commands.Cog):
     def cog_unload(self):
         self.commander_roles.cancel()
     
-    @tasks.loop(hours=3)
+    @tasks.loop(**task_interval("commander_roles"))
     async def commander_roles(self):
         """Syncs the Discord commander role with commanders configured in all military units.
 

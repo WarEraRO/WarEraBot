@@ -1,6 +1,6 @@
 """Fight Ready role sync: marks the fighters who can fight right now.
 
-Every ``FIGHT_READY_INTERVAL_MINUTES`` the job gives ``roles.fight_ready`` to every member holding the
+Every ``task_intervals.fight_ready`` (config.json) the job gives ``roles.fight_ready`` to every member holding the
 Fighter role (``roles.fight``, managed by ``skill_roles``) whose player has neither an active buff nor
 an active debuff, and removes it from fighters in a buff or debuff and from anyone who no longer holds
 the Fighter role. The Fighter role itself is never touched.
@@ -17,14 +17,12 @@ import discord
 from discord.ext import commands, tasks
 
 from cogs.tasks.military_unit_contract_monitor import parse_iso
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.db import get_api_ids_by_discord_id
 from utils.i18n import get_translator
 
 logger = logging.getLogger(__name__)
-
-FIGHT_READY_INTERVAL_MINUTES = 5
 
 
 def _active_until(buffs: dict, key: str, now: datetime) -> bool:
@@ -131,7 +129,7 @@ class FightReadyJob(commands.Cog):
         users = await warera.users.get_many(set(api_ids.values())) if api_ids else {}
         return {m: users[api_id] for m, api_id in api_ids.items() if api_id in users}
 
-    @tasks.loop(minutes=FIGHT_READY_INTERVAL_MINUTES)
+    @tasks.loop(**task_interval("fight_ready"))
     async def fight_ready(self):
         """Give the Fight Ready role to fighters without a buff or debuff and remove it from everyone else.
 

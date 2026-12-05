@@ -24,7 +24,7 @@ from datetime import datetime, timedelta, timezone
 import discord
 from discord.ext import commands, tasks
 
-from config import config
+from config import config, task_interval
 from utils.api import warera
 from utils.common import country_with_flag, to_local
 from utils.i18n import get_translator
@@ -32,7 +32,6 @@ from utils.i18n import get_translator
 logger = logging.getLogger(__name__)
 
 COUNTRY_NAME = "Romania"
-SCAN_MINUTES = 2
 # How long a war's priority lasts after its declaration or latest ended battle [observed 2026-11-10:
 # exact to the second on 6 of 6 wars, battles of type war and resistance alike].
 PRIORITY_DURATION = timedelta(hours=24)
@@ -209,7 +208,7 @@ class WarPriorityJob(commands.Cog):
         roles = (guild.get_role(int(role_id)) for role_id in dict.fromkeys(role_ids) if role_id)
         return [role for role in roles if role is not None]
 
-    @tasks.loop(minutes=SCAN_MINUTES)
+    @tasks.loop(**task_interval("war_priority"))
     async def war_priority(self):
         """Post the war priority alerts that are due (see the module docstring); about 1 request a run.
 

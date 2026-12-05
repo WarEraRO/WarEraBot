@@ -8,14 +8,10 @@ from cogs.tasks.military_unit_contract_monitor import format_amount, parse_iso
 from utils.api import warera
 from utils.db import init_db
 from utils.i18n import get_translator
-from config import config
+from config import config, task_interval
 
 logger = logging.getLogger(__name__)
 
-# how often the mercenary auction monitor runs (minutes)
-MERCENARY_MONITOR_INTERVAL_MINUTES = 1
-# how often auctions past their expiresAt are checked for a winning MU (seconds)
-AUCTION_OUTCOME_INTERVAL_SECONDS = 15
 # an auction with no winner this long after its expiresAt, or after it was last seen active if that is later
 # (expired without bids, cancelled), is dropped silently;
 # a bid in the auction's last minute moves expiresAt, and the monitor refreshes it every minute
@@ -72,7 +68,7 @@ class MercenaryContractsJob(commands.Cog):
         # the outcome deadline counts from the later of expiresAt and the last time the auction was seen active
         entry['seen_active_at'] = datetime.now(timezone.utc)
 
-    @tasks.loop(minutes=MERCENARY_MONITOR_INTERVAL_MINUTES)
+    @tasks.loop(**task_interval("mercenary_monitor"))
     async def mercenary_monitor(self):
         """Checks active mercenary contract auctions and posts new/changed ones.
 
@@ -193,7 +189,7 @@ class MercenaryContractsJob(commands.Cog):
     async def before_mercenary_monitor(self):
         await self.bot.wait_until_ready()
 
-    @tasks.loop(seconds=AUCTION_OUTCOME_INTERVAL_SECONDS)
+    @tasks.loop(**task_interval("auction_outcomes"))
     async def auction_outcomes(self):
         """Announce which MU took each tracked auction once its expiresAt has passed.
 

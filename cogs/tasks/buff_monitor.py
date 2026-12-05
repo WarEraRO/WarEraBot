@@ -1,36 +1,128 @@
+"""DMs to Fighter-role members about their pill buff and their hourly regen.
+
+Two loops share the member lookup:
+
+- ``buff_monitor`` warns a fighter whose pill buff is about to expire.
+- ``regen_overflow`` runs REGEN_WARNING_LEAD_MINUTES before each hourly regen tick and warns each
+  `/subscribe regen` subscriber whose health, hunger or energy the tick would push over its max, so
+  they can spend it first (opt-in, any linked player; see cogs/commands/subscriptions.py).
+"""
+
 import asyncio
+import logging
+import discord
 from discord.ext import commands, tasks
 from utils.api import warera
-from utils.db import init_db, find_api_id_by_display_name, find_api_id_by_discord_username, find_api_id_by_discord_id, get_api_ids_by_discord_id, save_user
+from utils.db import init_db, find_api_id_by_display_name, find_api_id_by_discord_username, find_api_id_by_discord_id, get_api_ids_by_discord_id, save_user, get_job_subscribers, remove_job_subscription
 from utils.i18n import get_translator
-from config import config
-from datetime import datetime, timezone, timedelta
+from config import config, task_interval, task_interval_seconds, task_minutes_before_hour
+from datetime import datetime, timezone, timedelta, time as dt_time
+
+logger = logging.getLogger(__name__)
 
 # how long to wait before re-checking users with no active buff/debuff
 DEFAULT_SKIP_HOURS = 1
 # minutes before buff end to notify the user
 NOTIFY_THRESHOLD_MINUTES = 30
-# how often the buff monitor runs (minutes) — keep in sync with @tasks.loop(minutes=...)
-BUFF_MONITOR_INTERVAL_MINUTES = 10
+# how often the buff monitor runs (minutes), from config.json task_intervals.buff_monitor
+BUFF_MONITOR_INTERVAL_MINUTES = task_interval_seconds("buff_monitor") / 60
 # effective notify threshold to account for the monitor interval so users are
 # guaranteed to be notified at least NOTIFY_THRESHOLD_MINUTES before expiry
 EFFECTIVE_NOTIFY_MINUTES = NOTIFY_THRESHOLD_MINUTES
 
+# minutes before each hourly regen tick (on the hour, UTC) that regen_overflow runs,
+# from config.json task_intervals.regen_overflow (minutes_before_hour)
+REGEN_WARNING_LEAD_MINUTES = task_minutes_before_hour("regen_overflow")
+# the bars that regenerate every hour, in the order the DM lists them
+REGEN_BARS = ("health", "hunger", "energy")
+# bars a fighter in debuff is expected to keep full (as in the MU daily report), so not checked then
+DEBUFF_KEPT_BARS = frozenset({"health", "hunger"})
+# hourly regen = max / gameConfig user.regenDividedBy, used only when the API omits hourlyBarRegen
+REGEN_DIVIDED_BY = 10
+# job name and target of `/subscribe regen` in the job_subscriptions table; the WarEra player is the
+# one stored with the subscription (linked to the member's Discord account when they subscribed)
+REGEN_SUBSCRIPTION_JOB = "regen_overflow"
+REGEN_SUBSCRIPTION_TARGET = "own_bars"
+
+
+def format_bar_value(value: float) -> str:
+    """Format a bar value with at most one decimal and no trailing ``.0`` (170.0 -> "170", 17.25 -> "17.2")."""
+    rounded = round(float(value), 1)
+    return str(int(rounded)) if rounded == int(rounded) else f"{rounded:.1f}"
+
+
+def bar_overflows(skills: dict, bars=REGEN_BARS) -> list[dict]:
+    """Return the bars that the next hourly regen would push over their max.
+
+    A bar overflows when ``currentBarValue + regen > total``; the regen above the max is lost, and a
+    bar already at (or over) its max loses the whole regen. The regen is the API's ``hourlyBarRegen``,
+    or ``total / REGEN_DIVIDED_BY`` when that is missing. Bars without a positive ``total`` or with
+    unreadable values are skipped, and a loss that rounds to 0 at one decimal does not count.
+
+    Args:
+        skills: The ``skills`` object of a ``user.getUserById`` record.
+        bars: The skill codes to check, in output order.
+
+    Returns:
+        One dict per overflowing bar, in ``bars`` order, with ``bar`` (skill code) and the floats
+        ``current``, ``max``, ``regen`` and ``lost``.
+    """
+    overflows = []
+    for bar in bars:
+        skill = skills.get(bar)
+        if not isinstance(skill, dict):
+            continue
+        try:
+            maximum = float(skill.get("total") or 0)
+            current = float(skill.get("currentBarValue") or 0)
+            regen = float(skill.get("hourlyBarRegen") or 0) or maximum / REGEN_DIVIDED_BY
+        except (TypeError, ValueError):
+            continue
+        if maximum <= 0 or regen <= 0:
+            continue
+        lost = round(min(regen, current + regen - maximum), 1)
+        if lost > 0:
+            overflows.append({"bar": bar, "current": current, "max": maximum, "regen": regen, "lost": lost})
+    return overflows
+
+
+def _parse_utc(value) -> datetime | None:
+    """Parse an API ISO timestamp into an aware UTC datetime, or None when it is missing or unreadable."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
 class BuffMonitorJob(commands.Cog):
+    """The pill-expiry DMs to fighters (buff_monitor) and the opt-in regen overflow DMs (regen_overflow)."""
+
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         # cache for buff checks: api_id -> { next_check: datetime, notified_for_end_at: str|None }
         self.buff_check_cache: dict = {}
         # buffs already expiring at the first run after a restart are marked notified without a DM
         self._seeded = False
+        # regen_overflow streaks: subscriber's Discord id -> bars that overflowed at the last check (one DM per streak)
+        self._overflowing: dict[str, set[str]] = {}
+        # the first regen_overflow run after a restart only records the streaks, so a restart sends no DMs
+        self._regen_seeded = False
+        # subscribers whose player failed to load on the seeding run: seeded silently when they first load
+        self._regen_unseeded: set[str] = set()
         try:
             init_db()
         except Exception:
             pass
         self.buff_monitor.start()
+        self.regen_overflow.start()
 
     def cog_unload(self):
+        """Stop both loops when the cog is unloaded."""
         self.buff_monitor.cancel()
+        self.regen_overflow.cancel()
 
     def _resolve_api_id(self, member, api_ids_by_discord_id: dict | None = None) -> str | None:
         """The member's API id from the local DB (by Discord id, display name, then username), or None.
@@ -52,7 +144,7 @@ class BuffMonitorJob(commands.Cog):
         """The user-record keys that a save of this member, or a lookup resolving to `api_id`, depends on."""
         return {('discord_id', str(member.id)), ('display_name', member.display_name), ('discord_username', member.name), ('api_id', api_id)}
 
-    @tasks.loop(minutes=10)
+    @tasks.loop(**task_interval("buff_monitor"))
     async def buff_monitor(self):
         """Warn fighter members whose buff is about to expire.
 
@@ -261,6 +353,136 @@ class BuffMonitorJob(commands.Cog):
                     del self.buff_check_cache[k]
             except Exception:
                 pass
+
+    @tasks.loop(time=[dt_time(hour, 60 - REGEN_WARNING_LEAD_MINUTES, tzinfo=timezone.utc) for hour in range(24)])
+    async def regen_overflow(self):
+        """DM the `/subscribe regen` subscribers whose bars the next hourly regen would push over their max.
+
+        Runs REGEN_WARNING_LEAD_MINUTES before every hour (UTC), and makes no API request while nobody
+        is subscribed. For each subscriber still in the server, reads the health, hunger and energy of
+        the WarEra player stored with the subscription and lists every bar that would lose regen, e.g.
+        "Health: 170/180 +18 → 8 lost" (see bar_overflows). Health and hunger are skipped while the
+        player's debuff lasts past the tick, because fighters in debuff are expected to keep them full.
+
+        One DM per streak: a bar is reported when it starts overflowing and not again until a check
+        finds it no longer would (a debuff over the tick also ends the health/hunger streak, so they
+        are reported again after it). Streaks live in memory (`self._overflowing`, by Discord id). A
+        subscriber whose player failed to load keeps their streaks. The first run after a restart, or
+        after a run whose fetch failed, records the streaks without sending anything, so a restart does
+        not repeat warnings already sent; a subscriber that run could not load is recorded silently the
+        first time they load. A DM that fails with a transient Discord error is retried at the next
+        check while the bar still overflows. A /run_job run checks against the next top of the hour and
+        updates the streaks like a scheduled run. Subscribers who refuse DMs are skipped (no public
+        fallback, since this runs every hour); subscribers who left the server are unsubscribed.
+        """
+        guild = self.bot.get_guild(config['guild'])
+        if guild is None:
+            return
+        try:
+            subscriptions = await asyncio.to_thread(get_job_subscribers, REGEN_SUBSCRIPTION_JOB, REGEN_SUBSCRIPTION_TARGET)
+        except Exception:
+            logger.exception("Could not read the regen overflow subscribers")
+            return
+        subscriptions = await self._drop_departed_regen(subscriptions, guild)
+        api_ids = {str(s["discord_id"]): str(s["api_id"]) for s in subscriptions if s.get("api_id")}
+        if not api_ids:
+            # without subscribers the job makes no API request
+            self._overflowing = {}
+            self._regen_unseeded = set()
+            self._regen_seeded = True
+            return
+
+        now = datetime.now(timezone.utc)
+        next_tick = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        # full users: skills are only on getUserById since v0.28.1
+        users_by_id = await warera.users.get_full_many(sorted(set(api_ids.values())))
+        fetched = bool(users_by_id)
+
+        seen: set[str] = set()
+        tr = None
+        for key, api_id in api_ids.items():
+            seen.add(key)  # a subscriber whose player failed to load keeps their streaks
+            user = users_by_id.get(api_id)
+            if not isinstance(user, dict):
+                if not self._regen_seeded:
+                    self._regen_unseeded.add(key)
+                continue
+
+            bars = REGEN_BARS
+            debuff_end = _parse_utc((user.get('buffs') or {}).get('debuffEndAt'))
+            if debuff_end and debuff_end > next_tick:
+                bars = tuple(bar for bar in REGEN_BARS if bar not in DEBUFF_KEPT_BARS)
+            overflows = bar_overflows(user.get('skills') or {}, bars)
+
+            previous = self._overflowing.get(key, set())
+            self._overflowing[key] = {overflow['bar'] for overflow in overflows}
+            new = [overflow for overflow in overflows if overflow['bar'] not in previous]
+            # the seeding run, or the first load of a subscriber it could not load, only records the streaks
+            quiet = not self._regen_seeded or key in self._regen_unseeded
+            self._regen_unseeded.discard(key)
+            if not new or quiet:
+                continue
+
+            member = guild.get_member(int(key)) if key.isdigit() else None
+            if member is None and key.isdigit():
+                try:
+                    member = await guild.fetch_member(int(key))
+                except discord.HTTPException:
+                    member = None
+            if member is None:
+                continue
+
+            if tr is None:
+                # DMs are sent in the language of the server that triggers them
+                tr = await get_translator(guild)
+            minutes = max(1, round((next_tick - now).total_seconds() / 60))
+            lines = [tr.plural("regen_overflow.header", minutes, name=member.display_name)]
+            lines += [
+                tr(
+                    "regen_overflow.line",
+                    bar=tr(f"regen_overflow.bar_{overflow['bar']}"),
+                    current=format_bar_value(overflow['current']),
+                    max=format_bar_value(overflow['max']),
+                    regen=format_bar_value(overflow['regen']),
+                    lost=format_bar_value(overflow['lost']),
+                )
+                for overflow in new
+            ]
+            try:
+                await member.send("\n".join(lines))
+            except discord.Forbidden:
+                logger.info("Regen overflow subscriber %s does not accept DMs", member.id)
+            except discord.HTTPException:
+                logger.exception("Could not DM the regen overflow warning to %s", member.id)
+                # a transient failure: the bars are reported again at the next check if they still overflow
+                self._overflowing[key] -= {overflow['bar'] for overflow in new}
+
+        # members who unsubscribed start a new streak if they subscribe again
+        self._overflowing = {key: bars for key, bars in self._overflowing.items() if key in seen}
+        self._regen_unseeded &= seen
+        if fetched:
+            self._regen_seeded = True
+
+    async def _drop_departed_regen(self, subscriptions: list[dict], guild: discord.Guild) -> list[dict]:
+        """Return the regen subscriptions of members still in the guild; remove the others from the database.
+
+        Membership is only judged once the guild's member list is fully cached (`guild.chunked`),
+        so a member missing from a partial cache is neither skipped nor unsubscribed (as in loot_alerts).
+        """
+        if not guild.chunked:
+            return subscriptions
+        staying = []
+        for subscription in subscriptions:
+            discord_id = str(subscription["discord_id"])
+            if discord_id.isdigit() and guild.get_member(int(discord_id)) is None:
+                try:
+                    await asyncio.to_thread(remove_job_subscription, REGEN_SUBSCRIPTION_JOB, REGEN_SUBSCRIPTION_TARGET, discord_id)
+                    logger.info("Dropped the regen overflow subscription of %s, who left the server", discord_id)
+                except Exception:
+                    logger.exception("Could not drop the regen overflow subscription of %s", discord_id)
+                continue
+            staying.append(subscription)
+        return staying
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(BuffMonitorJob(bot))

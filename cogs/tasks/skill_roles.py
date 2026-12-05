@@ -3,7 +3,7 @@ from utils.api import warera
 from utils.db import init_db
 from utils.computational import is_economy_build
 from utils.i18n import Translator, get_translator
-from config import config
+from config import config, task_interval
 import discord
 
 class SkillRolesJob(commands.Cog):
@@ -24,7 +24,7 @@ class SkillRolesJob(commands.Cog):
     async def get_countries(self):
         return await warera.countries.get_all()
     
-    @tasks.loop(hours=1)
+    @tasks.loop(**task_interval("skill_roles"))
     async def skill_roles(self):
         """Give every citizen-role member the Economy or Fighter role that matches their skill build.
 
