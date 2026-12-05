@@ -464,6 +464,10 @@
                 "name": "/subscribe bounty | /unsubscribe bounty",
                 "desc": "Primești mențiune în firul de recompense al unității tale militare (threadIds.bountyId) când România, o țară din alianța ei sau un partener de pact defensiv are o recompensă într-o bătălie, sau când orice țară are o recompensă pe o parte pe care România sau unitatea ta a dat ordin. Fiecare postare de recompensă te menționează o singură dată: în postare, dacă poți lupta pentru ea când apare, sau într-un răspuns când poți lupta mai târziu. Poți lupta când ai build de luptă (fără puncte de skill contează ca economie), viață 10+ sau foame rămasă și nu ești în debuff. Nu primești mențiune pentru o bătălie în care unitatea ta are un contract de mercenari încă activ (pentru toată bătălia sau pentru runda ei curentă). Contul tău de Discord trebuie să fie legat de jucătorul tău WarEra și trebuie să fii într-o unitate militară cu fir de recompense. Unitatea nu se salvează, deci la schimbarea unității nu trebuie să te abonezi din nou. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
             },
+            "subscriptions_regen": {
+                "name": "/subscribe regen | /unsubscribe regen",
+                "desc": "Primești un DM cu aproximativ 10 minute înainte de fiecare regenerare de la ora fixă când ți-ar trece viața, foamea sau energia peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le folosești înainte și să nu pierzi regenerarea. Fiecare bară e anunțată o singură dată când începe să depășească maximul și nu din nou până când nu l-ar mai depăși. Viața și foamea nu sunt verificate cât timp ești în debuff. Se poate abona orice jucător; contul tău de Discord trebuie să fie legat de jucătorul tău din WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
+            },
             "subscriptions_loot": {
                 "name": "/subscribe loot | /unsubscribe loot",
                 "desc": "Primești un DM în ultimele ~10 minute ale fiecărei runde dintr-o bătălie în care ai lovit, cu pool-urile de loot ale rundei și ale bătăliei, ca în `/loot_targets`: locul, damage-ul și itemul tău, cât îți trebuie pentru locul următor și pentru o raritate mai bună și cine de sub tine îți poate lua raritatea. Estimează și damage-ul pe care îl mai poți da cu echipamentul, bonusul de bătălie, viața și foamea de acum, și cel mai bun item pe care îl atinge. Se trimit doar bătăliile în care ai un item sau poți ajunge la unul. Nu primești nimic cât ai build de economie sau nu ai puncte de skill, ori nu poți lupta (viață sub 10 și fără foame, sau în debuff). Contul tău de Discord trebuie să fie legat de jucătorul tău WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
@@ -581,6 +585,10 @@
             "buff_monitor": {
                 "name": "buff_monitor — la fiecare 10 minute",
                 "desc": "Urmărește buff-urile luptătorilor și îi anunță când buff-ul de la pastilă e pe cale să expire (folosește o memorie internă ca să nu repete notificările)."
+            },
+            "regen_overflow": {
+                "name": "regen_overflow — cu 10 minute înainte de fiecare oră",
+                "desc": "Rulează doar cât timp cineva e abonat cu /subscribe regen. Cu aproximativ 10 minute înainte de fiecare regenerare de la ora fixă, verifică viața, foamea și energia fiecărui abonat și îi trimite un DM când regenerarea i-ar trece o bară peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să o poată folosi înainte. O bară e anunțată o singură dată când începe să depășească maximul și nu din nou până când nu l-ar mai depăși. Viața și foamea nu sunt verificate cât timp debuff-ul jucătorului durează după ora fixă. Prima rulare după o repornire a botului nu trimite nimic, abonații care nu acceptă DM-uri sunt săriți, iar cei care au părăsit serverul sunt dezabonați."
             },
             "bounty_alerts": {
                 "name": "bounty_alerts — în fiecare minut",
@@ -1226,6 +1234,17 @@
             "other": "Salut {name}, buff-ul de la pastilă expiră în aproximativ {count} de minute. Te rog să-ți golești barele într-o luptă dacă poți."
         }
     },
+    "regen_overflow": {
+        "header": {
+            "one": "Salut {name}, regenerarea de la ora fixă, în aproximativ {count} minut, ar trece aceste bare peste maxim. Folosește-le înainte, ca să nu pierzi regenerarea:",
+            "few": "Salut {name}, regenerarea de la ora fixă, în aproximativ {count} minute, ar trece aceste bare peste maxim. Folosește-le înainte, ca să nu pierzi regenerarea:",
+            "other": "Salut {name}, regenerarea de la ora fixă, în aproximativ {count} de minute, ar trece aceste bare peste maxim. Folosește-le înainte, ca să nu pierzi regenerarea:"
+        },
+        "line": "• {bar}: {current}/{max} +{regen} → {lost} pierdute",
+        "bar_health": "Viață",
+        "bar_hunger": "Foame",
+        "bar_energy": "Energie"
+    },
     "bounty_monitor": {
         "bounty": "**[RECOMPENSĂ]** {money_per}/{pool} de la {country} ({side}) contra {opponent} ({opponent_side}) — [Vezi bătălia]({link})"
     },
@@ -1256,6 +1275,10 @@
         "loot_already_subscribed": "Ești deja abonat la alertele de loot.",
         "loot_not_subscribed": "Nu ești abonat la alertele de loot.",
         "loot_unsubscribed": "Nu mai primești alerte de loot.",
+        "regen_subscribed": "Cu aproximativ 10 minute înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața, foamea sau energia peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Viața și foamea nu sunt verificate cât timp ești în debuff. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi.",
+        "regen_already_subscribed": "Ești deja abonat la avertismentele de regenerare.",
+        "regen_not_subscribed": "Nu ești abonat la avertismentele de regenerare.",
+        "regen_unsubscribed": "Nu mai primești avertismente de regenerare.",
         "bounty_not_in_unit": "Nu ești în nicio unitate militară care are un fir de recompense pe acest server.",
         "bounty_subscribed": "Vei primi mențiune în {channel}, firul de recompense al unității **{mu}**, când România, o țară din alianța ei sau un partener de pact defensiv are o recompensă într-o bătălie, sau când orice țară are o recompensă pe o parte pe care România sau unitatea ta a dat ordin. Fiecare postare de recompensă te menționează o singură dată: când apare sau mai târziu, când poți lupta pentru ea (build de luptă, viață 10+ sau foame rămasă, fără debuff). Nu primești mențiune pentru o bătălie în care unitatea ta are un contract de mercenari încă activ. Dacă schimbi unitatea, primești mențiune în firul de recompense al noii unități, dacă are unul. Folosește `/unsubscribe bounty` ca să te dezabonezi.",
         "bounty_already_subscribed": "Abonamentul la mențiunile pentru recompense există deja (acum ești în **{mu}**).",
@@ -1658,6 +1681,9 @@
             "loot": {
                 "description": "Primește DM despre loot-ul tău în ultimele minute ale fiecărei runde în care ai lovit."
             },
+            "regen": {
+                "description": "Primește DM înainte de regenerarea orară când ți-ar trece barele peste maxim."
+            },
             "bounty": {
                 "description": "Primește mențiune în firul de recompense al unității când România sau aliații ei pun o recompensă."
             }
@@ -1669,6 +1695,9 @@
             },
             "loot": {
                 "description": "Nu mai primi DM-uri despre loot-ul tău când se încheie o rundă."
+            },
+            "regen": {
+                "description": "Nu mai primi DM-uri înainte de regenerarea orară despre barele pline."
             },
             "bounty": {
                 "description": "Nu mai primi mențiuni pentru recompensele României și ale aliaților ei."
