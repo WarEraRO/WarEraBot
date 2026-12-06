@@ -58,6 +58,7 @@ _JOB_IDS: List[str] = [
     "party_roles",
     "commander_roles",
     "unidentified_members",
+    "banned_monitor",
     "takeover_countries",
     "buff_monitor",
     "regen_overflow",

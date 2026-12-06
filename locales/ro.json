@@ -466,7 +466,7 @@
             },
             "subscriptions_regen": {
                 "name": "/subscribe regen | /unsubscribe regen",
-                "desc": "Primești un DM cu puțin înainte de fiecare regenerare de la ora fixă când ți-ar trece viața, foamea sau energia peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le folosești înainte și să nu pierzi regenerarea. Fiecare bară e anunțată o singură dată când începe să depășească maximul și nu din nou până când nu l-ar mai depăși. Viața și foamea nu sunt verificate cât timp ești în debuff. Se poate abona orice jucător; contul tău de Discord trebuie să fie legat de jucătorul tău din WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
+                "desc": "Primești un DM cu puțin înainte de fiecare regenerare de la ora fixă când ți-ar trece viața sau foamea peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le folosești înainte și să nu pierzi regenerarea. Fiecare bară e anunțată o singură dată când începe să depășească maximul și nu din nou până când nu l-ar mai depăși. Primești avertismente doar cât timp buff-ul de la pastilă durează după ora fixă (nu în debuff sau fără buff). Doar build-urile de luptă primesc aceste DM-uri; build-urile de economie se pot abona, dar nu primesc nimic. Contul tău de Discord trebuie să fie legat de jucătorul tău din WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
             },
             "subscriptions_loot": {
                 "name": "/subscribe loot | /unsubscribe loot",
@@ -578,6 +578,10 @@
                 "name": "unidentified_members — la fiecare 6 ore",
                 "desc": "Verifică dacă porecla membrilor Citizen/Newbie corespunde unui jucător cunoscut. Salvează potrivirile găsite și raportează jucătorii neidentificați în canalul de rapoarte."
             },
+            "banned_monitor": {
+                "name": "banned_monitor — la fiecare 24 de ore",
+                "desc": "Caută printre membrii Citizen/Newbie conturile banate în WarEra și le listează în canalul de rapoarte, ca un admin să le scoată rolurile. Nu postează nimic dacă nu e nimeni banat."
+            },
             "takeover_countries": {
                 "name": "takeover_countries — la fiecare 5 minute",
                 "desc": "Verifică țările și raportează pe cele care par goale (fără guvern sau membri în congres), anunțând oportunitățile de preluare. Lista este postată din nou doar când se schimbă."
@@ -588,7 +592,7 @@
             },
             "regen_overflow": {
                 "name": "regen_overflow — cu puțin înainte de fiecare oră",
-                "desc": "Rulează doar cât timp cineva e abonat cu /subscribe regen. Cu puțin înainte de fiecare regenerare de la ora fixă (câte minute înainte se setează în `task_intervals.regen_overflow` din config.json), verifică viața, foamea și energia fiecărui abonat și îi trimite un DM când regenerarea i-ar trece o bară peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să o poată folosi înainte. O bară e anunțată o singură dată când începe să depășească maximul și nu din nou până când nu l-ar mai depăși. Viața și foamea nu sunt verificate cât timp debuff-ul jucătorului durează după ora fixă. Prima rulare după o repornire a botului nu trimite nimic, abonații care nu acceptă DM-uri sunt săriți, iar cei care au părăsit serverul sunt dezabonați."
+                "desc": "Rulează doar cât timp cineva e abonat cu /subscribe regen. Cu puțin înainte de fiecare regenerare de la ora fixă (câte minute înainte se setează în `task_intervals.regen_overflow` din config.json), verifică viața și foamea fiecărui abonat cu build de luptă (build-urile de economie sunt sărite) și îi trimite un DM când regenerarea i-ar trece o bară peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să o poată folosi înainte. O bară e anunțată o singură dată când începe să depășească maximul și nu din nou până când nu l-ar mai depăși. Sunt verificați doar jucătorii al căror buff de la pastilă durează după ora fixă; cei în debuff sau fără buff sunt săriți. Prima rulare după o repornire a botului nu trimite nimic, abonații care nu acceptă DM-uri sunt săriți, iar cei care au părăsit serverul sunt dezabonați."
             },
             "bounty_alerts": {
                 "name": "bounty_alerts — în fiecare minut",
@@ -1227,6 +1231,13 @@
         "players": "Jucători",
         "reason_nick_sync": "Sincronizare nume WarEra"
     },
+    "banned_monitor": {
+        "title": "Conturi banate cu rol Citizen/Newbie",
+        "description": "Conturile WarEra ale acestor membri sunt banate. Un admin trebuie să le scoată rolurile.",
+        "field": "Membru — jucător — roluri de scos",
+        "none_found": "Niciun membru Citizen/Newbie nu este banat în WarEra.",
+        "footer": "Conturi banate: {banned} · Verificați: {checked} · Fără jucător găsit: {unmatched}"
+    },
     "buff_monitor": {
         "expiring": {
             "one": "Salut {name}, buff-ul de la pastilă expiră în aproximativ {count} minut. Te rog să-ți golești barele într-o luptă dacă poți.",
@@ -1242,8 +1253,7 @@
         },
         "line": "• {bar}: {current}/{max} +{regen} → {lost} pierdute",
         "bar_health": "Viață",
-        "bar_hunger": "Foame",
-        "bar_energy": "Energie"
+        "bar_hunger": "Foame"
     },
     "bounty_monitor": {
         "bounty": "**[RECOMPENSĂ]** {money_per}/{pool} de la {country} ({side}) contra {opponent} ({opponent_side}) — [Vezi bătălia]({link})"
@@ -1276,9 +1286,9 @@
         "loot_not_subscribed": "Nu ești abonat la alertele de loot.",
         "loot_unsubscribed": "Nu mai primești alerte de loot.",
         "regen_subscribed": {
-            "one": "Cu aproximativ {count} minut înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața, foamea sau energia peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Viața și foamea nu sunt verificate cât timp ești în debuff. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi.",
-            "few": "Cu aproximativ {count} minute înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața, foamea sau energia peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Viața și foamea nu sunt verificate cât timp ești în debuff. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi.",
-            "other": "Cu aproximativ {count} de minute înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața, foamea sau energia peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Viața și foamea nu sunt verificate cât timp ești în debuff. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi."
+            "one": "Cu aproximativ {count} minut înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața sau foamea peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Primești avertismente doar cât timp buff-ul de la pastilă durează după ora fixă (nu în debuff sau fără buff). Doar build-urile de luptă primesc aceste DM-uri. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi.",
+            "few": "Cu aproximativ {count} minute înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața sau foamea peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Primești avertismente doar cât timp buff-ul de la pastilă durează după ora fixă (nu în debuff sau fără buff). Doar build-urile de luptă primesc aceste DM-uri. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi.",
+            "other": "Cu aproximativ {count} de minute înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața sau foamea peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Primești avertismente doar cât timp buff-ul de la pastilă durează după ora fixă (nu în debuff sau fără buff). Doar build-urile de luptă primesc aceste DM-uri. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi."
         },
         "regen_already_subscribed": "Ești deja abonat la avertismentele de regenerare.",
         "regen_not_subscribed": "Nu ești abonat la avertismentele de regenerare.",

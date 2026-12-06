@@ -63,6 +63,7 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.tasks.takeover_countries")
         await self.load_extension("cogs.tasks.bounty_monitor")
         await self.load_extension("cogs.tasks.unidentified_members")
+        await self.load_extension("cogs.tasks.banned_monitor")
         await self.load_extension("cogs.tasks.buff_monitor")
         await self.load_extension("cogs.tasks.mercenary_contracts")
         await self.load_extension("cogs.tasks.article_mention")
