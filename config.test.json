@@ -4,6 +4,7 @@
     "task_intervals": {
         "article_mention": { "minutes": 5 },
         "auction_outcomes": { "seconds": 15 },
+        "banned_monitor": { "hours": 24 },
         "battle_order_monitor": { "minutes": 5 },
         "bounty_alerts": { "minutes": 1 },
         "bounty_monitor": { "minutes": 1 },

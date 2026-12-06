@@ -578,6 +578,10 @@
                 "name": "unidentified_members — la fiecare 6 ore",
                 "desc": "Verifică dacă porecla membrilor Citizen/Newbie corespunde unui jucător cunoscut. Salvează potrivirile găsite și raportează jucătorii neidentificați în canalul de rapoarte."
             },
+            "banned_monitor": {
+                "name": "banned_monitor — la fiecare 24 de ore",
+                "desc": "Caută printre membrii Citizen/Newbie conturile banate în WarEra și le listează în canalul de rapoarte, ca un admin să le scoată rolurile. Nu postează nimic dacă nu e nimeni banat."
+            },
             "takeover_countries": {
                 "name": "takeover_countries — la fiecare 5 minute",
                 "desc": "Verifică țările și raportează pe cele care par goale (fără guvern sau membri în congres), anunțând oportunitățile de preluare. Lista este postată din nou doar când se schimbă."
@@ -1226,6 +1230,13 @@
         "found_description": "Următorii membri nu au putut fi potriviți:",
         "players": "Jucători",
         "reason_nick_sync": "Sincronizare nume WarEra"
+    },
+    "banned_monitor": {
+        "title": "Conturi banate cu rol Citizen/Newbie",
+        "description": "Conturile WarEra ale acestor membri sunt banate. Un admin trebuie să le scoată rolurile.",
+        "field": "Membru — jucător — roluri de scos",
+        "none_found": "Niciun membru Citizen/Newbie nu este banat în WarEra.",
+        "footer": "Conturi banate: {banned} · Verificați: {checked} · Fără jucător găsit: {unmatched}"
     },
     "buff_monitor": {
         "expiring": {

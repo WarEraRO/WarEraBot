@@ -575,6 +575,10 @@
                 "name": "unidentified_members — every 6 hours",
                 "desc": "Checks Citizen/Newbie members to see if their nickname maps to a known game user. Records mappings when found and reports unidentified players to the reports channel."
             },
+            "banned_monitor": {
+                "name": "banned_monitor — every 24 hours",
+                "desc": "Checks Citizen/Newbie members for players banned in WarEra and lists them in the reports channel, so an admin can remove their roles. Posts nothing when nobody is banned."
+            },
             "takeover_countries": {
                 "name": "takeover_countries — every 5 minutes",
                 "desc": "Scans countries and reports those that appear empty (no government/congress members), posting takeover opportunities to the public channel. The list is posted again only when it changes."
@@ -1217,6 +1221,13 @@
         "found_description": "The following members could not be matched:",
         "players": "Players",
         "reason_nick_sync": "Sync WarEra username"
+    },
+    "banned_monitor": {
+        "title": "Banned players with Citizen/Newbie roles",
+        "description": "These members' WarEra accounts are banned. An admin needs to remove their roles.",
+        "field": "Member — player — roles to remove",
+        "none_found": "No Citizen/Newbie member is banned in WarEra.",
+        "footer": "Banned: {banned} · Checked: {checked} · No player found: {unmatched}"
     },
     "buff_monitor": {
         "expiring": {
