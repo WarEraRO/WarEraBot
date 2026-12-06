@@ -247,7 +247,7 @@ class Subscriptions(commands.Cog):
             await interaction.followup.send(tr("subscriptions.player_not_found"), ephemeral=True)
             return
 
-        # any linked player may subscribe: energy matters on every build
+        # any linked player may subscribe; the build is checked at each run, and only fight builds get DMs
         try:
             created = await asyncio.to_thread(
                 add_job_subscription,

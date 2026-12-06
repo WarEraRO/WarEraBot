@@ -4,8 +4,8 @@ Two loops share the member lookup:
 
 - ``buff_monitor`` warns a fighter whose pill buff is about to expire.
 - ``regen_overflow`` runs REGEN_WARNING_LEAD_MINUTES before each hourly regen tick and warns each
-  `/subscribe regen` subscriber whose health, hunger or energy the tick would push over its max, so
-  they can spend it first (opt-in, any linked player; see cogs/commands/subscriptions.py).
+  `/subscribe regen` subscriber whose health or hunger the tick would push over its max, so
+  they can spend it first (opt-in, fight builds only; see cogs/commands/subscriptions.py).
 """
 
 import asyncio
@@ -15,6 +15,8 @@ from discord.ext import commands, tasks
 from utils.api import warera
 from utils.db import init_db, find_api_id_by_display_name, find_api_id_by_discord_username, find_api_id_by_discord_id, get_api_ids_by_discord_id, save_user, get_job_subscribers, remove_job_subscription
 from utils.i18n import get_translator
+from utils.computational import is_economy_build
+from cogs.tasks.fight_ready import ready_state
 from config import config, task_interval, task_interval_seconds, task_minutes_before_hour
 from datetime import datetime, timezone, timedelta, time as dt_time
 
@@ -33,10 +35,9 @@ EFFECTIVE_NOTIFY_MINUTES = NOTIFY_THRESHOLD_MINUTES
 # minutes before each hourly regen tick (on the hour, UTC) that regen_overflow runs,
 # from config.json task_intervals.regen_overflow (minutes_before_hour)
 REGEN_WARNING_LEAD_MINUTES = task_minutes_before_hour("regen_overflow")
-# the bars that regenerate every hour, in the order the DM lists them
-REGEN_BARS = ("health", "hunger", "energy")
-# bars a fighter in debuff is expected to keep full (as in the MU daily report), so not checked then
-DEBUFF_KEPT_BARS = frozenset({"health", "hunger"})
+# the hourly-regenerating bars the warning covers, in the order the DM lists them (energy is left out
+# on purpose: user decision 2026-12-06); only pilled fighters are checked (see regen_overflow)
+REGEN_BARS = ("health", "hunger")
 # hourly regen = max / gameConfig user.regenDividedBy, used only when the API omits hourlyBarRegen
 REGEN_DIVIDED_BY = 10
 # job name and target of `/subscribe regen` in the job_subscriptions table; the WarEra player is the
@@ -84,17 +85,6 @@ def bar_overflows(skills: dict, bars=REGEN_BARS) -> list[dict]:
         if lost > 0:
             overflows.append({"bar": bar, "current": current, "max": maximum, "regen": regen, "lost": lost})
     return overflows
-
-
-def _parse_utc(value) -> datetime | None:
-    """Parse an API ISO timestamp into an aware UTC datetime, or None when it is missing or unreadable."""
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 class BuffMonitorJob(commands.Cog):
@@ -359,16 +349,20 @@ class BuffMonitorJob(commands.Cog):
         """DM the `/subscribe regen` subscribers whose bars the next hourly regen would push over their max.
 
         Runs REGEN_WARNING_LEAD_MINUTES before every hour (UTC), and makes no API request while nobody
-        is subscribed. For each subscriber still in the server, reads the health, hunger and energy of
-        the WarEra player stored with the subscription and lists every bar that would lose regen, e.g.
-        "Health: 170/180 +18 → 8 lost" (see bar_overflows). Health and hunger are skipped while the
-        player's debuff lasts past the tick, because fighters in debuff are expected to keep them full.
+        is subscribed. For each subscriber still in the server, reads the health and hunger (not energy)
+        of the WarEra player stored with the subscription and lists every bar that would lose regen,
+        e.g. "Health: 170/180 +18 → 8 lost" (see bar_overflows). Only pilled fighters are warned: a
+        fight build (``is_economy_build(user) is False``, as for contract and loot alerts) whose Pill
+        buff (``buffs.buffEndAt``) is still active at the tick (``fight_ready.ready_state``). An
+        economy build, a player with no skill points to judge by, a player in debuff or one without a
+        buff (including a buff that ends before the tick) gets no DM and has their streaks cleared.
 
         One DM per streak: a bar is reported when it starts overflowing and not again until a check
-        finds it no longer would (a debuff over the tick also ends the health/hunger streak, so they
-        are reported again after it). Streaks live in memory (`self._overflowing`, by Discord id). A
-        subscriber whose player failed to load keeps their streaks. The first run after a restart, or
-        after a run whose fetch failed, records the streaks without sending anything, so a restart does
+        finds it no longer would (not being a pilled fighter at a check also ends the streak, so the
+        bar is reported again during the next buff). Streaks live in memory (`self._overflowing`,
+        by Discord id). A subscriber whose player failed to load keeps their streaks. The first run
+        after a restart, or after a run whose fetch failed, records the streaks without sending
+        anything, so a restart does
         not repeat warnings already sent; a subscriber that run could not load is recorded silently the
         first time they load. A DM that fails with a transient Discord error is retried at the next
         check while the bar still overflows. A /run_job run checks against the next top of the hour and
@@ -408,11 +402,12 @@ class BuffMonitorJob(commands.Cog):
                     self._regen_unseeded.add(key)
                 continue
 
-            bars = REGEN_BARS
-            debuff_end = _parse_utc((user.get('buffs') or {}).get('debuffEndAt'))
-            if debuff_end and debuff_end > next_tick:
-                bars = tuple(bar for bar in REGEN_BARS if bar not in DEBUFF_KEPT_BARS)
-            overflows = bar_overflows(user.get('skills') or {}, bars)
+            # only fight builds whose Pill buff lasts past the tick are warned (not in debuff, not unbuffed);
+            # anyone else overflows nothing, which ends their streaks
+            if is_economy_build(user) is False and ready_state(user, next_tick) == "buff":
+                overflows = bar_overflows(user.get('skills') or {})
+            else:
+                overflows = []
 
             previous = self._overflowing.get(key, set())
             self._overflowing[key] = {overflow['bar'] for overflow in overflows}
