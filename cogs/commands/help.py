@@ -91,6 +91,10 @@ _SECTION_COLORS = {"command": discord.Color.blurple(), "job": discord.Color.dark
 # Discord's limits for one autocomplete choice label and the number of choices
 _CHOICE_NAME_LIMIT = 100
 _MAX_CHOICES = 25
+# Discord's limit for one embed field value; longer entry texts continue in extra fields
+_FIELD_VALUE_LIMIT = 1024
+# Name of a continuation field: a zero-width space, because Discord rejects an empty field name
+_CONTINUATION_NAME = "​"
 
 
 # ---------------------------------------------------------------------------
@@ -180,6 +184,50 @@ def _build_topic_embed(tr: Translator, section: str, entry_id: str) -> discord.E
 # Page builders
 # ---------------------------------------------------------------------------
 
+def _split_field_value(text: str, limit: int = _FIELD_VALUE_LIMIT) -> List[str]:
+    """Split an entry text into pieces that each fit in one embed field value.
+
+    Breaks at line breaks where possible, then at the last space, and cuts mid-word only when a single word is
+    longer than ``limit``. Only the line break or space a piece ends at, and blank lines after it, are dropped;
+    the indentation of the next line is kept.
+
+    Args:
+        text: The entry's description.
+        limit: Largest piece length, Discord's field value limit by default.
+
+    Returns:
+        The pieces in order; a single piece when ``text`` already fits.
+    """
+    pieces: List[str] = []
+    rest = text
+    while len(rest) > limit:
+        cut = rest.rfind("\n", 0, limit + 1)
+        if cut <= 0:
+            cut = rest.rfind(" ", 0, limit + 1)
+        if cut <= 0:
+            pieces.append(rest[:limit])
+            rest = rest[limit:]
+            continue
+        pieces.append(rest[:cut])
+        rest = rest[cut + 1:].lstrip("\n")
+    # Discord rejects an empty field value, which a text ending right at a break would otherwise leave
+    if rest or not pieces:
+        pieces.append(rest)
+    return pieces
+
+
+def _add_entry_fields(embed: discord.Embed, name: str, value: str) -> None:
+    """Add one help entry to ``embed``, continuing a text longer than a field allows in unnamed fields below it.
+
+    Args:
+        embed: Page being built.
+        name: The entry's field name.
+        value: The entry's description.
+    """
+    for index, piece in enumerate(_split_field_value(value)):
+        embed.add_field(name=name if index == 0 else _CONTINUATION_NAME, value=piece, inline=False)
+
+
 def _build_command_pages(tr: Translator) -> List[discord.Embed]:
     pages: List[discord.Embed] = []
     total = len(_COMMAND_IDS)
@@ -189,7 +237,7 @@ def _build_command_pages(tr: Translator) -> List[discord.Embed]:
         embed = discord.Embed(title=tr("help.commands_title"), color=discord.Color.blurple())
         embed.description = tr("help.commands_description")
         for command_id in chunk:
-            embed.add_field(name=tr(f"help.commands.{command_id}.name"), value=tr(f"help.commands.{command_id}.desc"), inline=False)
+            _add_entry_fields(embed, tr(f"help.commands.{command_id}.name"), tr(f"help.commands.{command_id}.desc"))
         embed.set_footer(text=tr("help.commands_footer", page=i // _COMMANDS_PER_PAGE + 1, pages=total_pages))
         pages.append(embed)
     return pages
@@ -204,7 +252,7 @@ def _build_job_pages(tr: Translator) -> List[discord.Embed]:
         embed = discord.Embed(title=tr("help.jobs_title"), color=discord.Color.dark_gold())
         embed.description = tr("help.jobs_description")
         for job_id in chunk:
-            embed.add_field(name=tr(f"help.jobs.{job_id}.name"), value=tr(f"help.jobs.{job_id}.desc"), inline=False)
+            _add_entry_fields(embed, tr(f"help.jobs.{job_id}.name"), tr(f"help.jobs.{job_id}.desc"))
         embed.set_footer(text=tr("help.jobs_footer", page=i // _JOBS_PER_PAGE + 1, pages=total_pages))
         pages.append(embed)
     return pages
