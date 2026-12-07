@@ -345,13 +345,13 @@
         "title": "👋 Bun venit în comunitatea românească!",
         "description": "Tocmai ai primit rolul **{role}**. Aici e locul pentru întrebările tale: întreabă orice, jucătorii mai experimentați te ajută.",
         "citizen_fallback": "Citizen",
-        "nickname": {
-            "name": "🔗 Porecla de pe server",
-            "value": "Porecla ta de pe server trebuie să fie exact numele tău din joc: botul o folosește pentru rolul unității militare și pentru /subscribe. Nu o poți schimba tu, așa că dacă nu se potrivește, spune aici în chat."
+        "guide": {
+            "name": "📘 Ghidul pentru începători",
+            "value": "Citește [ghidul pentru începători]({link}): îți explică primii pași în joc."
         },
         "start": {
             "name": "📈 Primele niveluri",
-            "value": "Pune punctele de skill pe economie până la nivelul 15 și fă-ți misiunile în fiecare zi."
+            "value": "Pune punctele de skill strict pe economie (NU atinge fight) până la nivelul 15 și fă-ți misiunile în fiecare zi. Doar așa crești!"
         },
         "mus": {
             "name": "🪖 Intră într-o unitate militară",
@@ -366,12 +366,11 @@
         },
         "promotion": {
             "name": "🎖️ Promovarea la {citizen}",
-            "value": "Membrii activi de la nivelul 20, sau de la nivelul 15 cu build de economie, sunt verificați pentru promovarea la {citizen}."
+            "value": "Membrii activi și implicați de la nivelul 20 sunt verificați pentru promovarea la {citizen}."
         },
-        "help": {
-            "name": "🤖 Comenzile botului",
-            "value": "Folosește /help ca să vezi tot ce poate face botul.",
-            "channel": "Folosește comenzile botului, precum /help, doar în {channel}: /help îți arată tot ce poate face botul."
+        "questions": {
+            "name": "❓ Ai întrebări?",
+            "value": "Pune-le aici și te ajutăm."
         }
     },
     "setlang": {
@@ -660,7 +659,7 @@
             },
             "newbie_welcome": {
                 "name": "newbie_welcome - la primirea rolului Newbie",
-                "desc": "Când un membru primește rolul Newbie, îl menționează în chatul pentru începători (chats.ro_newbie) cu un mesaj de bun venit: porecla de pe server, primii pași, până la 5 unități militare configurate cu locuri libere (citite live, fără MU-urile \"fight\"), promovarea la Citizen și unde se folosesc comenzile botului (channels.public_commands). Nu postează nimic la repornire sau pentru membrii care aveau deja rolul."
+                "desc": "Când un membru primește rolul Newbie, îl menționează în chatul pentru începători (chats.ro_newbie) cu un mesaj de bun venit: linkul către ghidul pentru începători, primii pași, până la 5 unități militare configurate cu locuri libere (citite live, fără MU-urile \"fight\"), promovarea la Citizen și o invitație de a pune întrebări în chat. Nu postează nimic la repornire sau pentru membrii care aveau deja rolul."
             }
         }
     },
