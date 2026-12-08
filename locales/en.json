@@ -477,6 +477,10 @@
                 "name": "/subscribe loot | /unsubscribe loot",
                 "desc": "Get a DM in the last ~10 minutes of each round of a battle you hit, with the round's and the battle's loot pools as `/loot_targets` shows them: your rank, damage and item, what the next rank and a better rarity need, and who below could take your rarity. It also estimates the damage your current gear, battle bonus, health and hunger can still deal, and the best item that damage reaches. Only battles where you hold an item or could reach one are sent. You get nothing while you are on an economy build or have no skill points, or cannot fight (health under 10 and no hunger left, or in debuff). Your Discord account must be linked to your WarEra player, and you must accept DMs from this server's members. Leaving the server removes your subscription. Replies are only visible to you."
             },
+            "subscriptions_loot_deals": {
+                "name": "/subscribe loot_deals | /unsubscribe loot_deals",
+                "desc": "Get a DM when an active battle's round or battle loot pool has a red (mythic) item going for under 3M damage, or a gold (legendary) item for under 1M, in the last 10 minutes of the round (when it can end within 10 minutes if the leading side wins every tick). The price is the damage of the last rank holding that rarity: pass it and you take the item, if nobody else moves. Each pool and rarity is sent once per round (or battle), and all new deals of one check come in one DM. The pool is a live snapshot: damage keeps growing until the round ends, so the price can still rise. Tournament battles are skipped. You get nothing while you are on an economy build or have no skill points, or cannot fight (health under 10 and no hunger left, or in debuff); deals still open are sent once you can. Your Discord account must be linked to your WarEra player, and you must accept DMs from this server's members. Leaving the server removes your subscription. Replies are only visible to you."
+            },
             "pills": {
                 "name": "/pills military_unit",
                 "desc": "Pill status of a configured military unit (autocomplete): who is pilled, grouped by the hour they pilled, who is in debuff, grouped by the hour it ends (both with time left), and fighters not pilled. Hours are shown in the configured timezone."
@@ -622,6 +626,10 @@
             "loot_alerts": {
                 "name": "loot_alerts — every 2 minutes",
                 "desc": "Runs only while someone is subscribed with /subscribe loot. When an active battle's round can end within 10 minutes (if the leading side wins every tick), DMs each subscriber who hit that battle its round and battle loot pools and the damage they can still deal, when they hold a pool item or could reach one. Subscribers on an economy build, with health under 10 and no hunger left, or in debuff get nothing. Each subscriber is checked once per round; rounds already ending when the bot starts are skipped. Subscribers who left the server are unsubscribed."
+            },
+            "loot_deals": {
+                "name": "loot_deals — every 2 minutes",
+                "desc": "Runs only while someone is subscribed with /subscribe loot_deals. Reads the round and battle loot pools of every active battle (tournaments skipped) whose round can end within 10 minutes (if the leading side wins every tick), and DMs the subscribers on a fight build who can fight each pool where a red item goes for under 3M damage or a gold one for under 1M, once per pool and rarity. Deals already open when the bot starts are not sent. Subscribers who left the server are unsubscribed."
             },
             "monitor_nap": {
                 "name": "monitor_nap - every 1 hour",
@@ -1290,6 +1298,10 @@
         "loot_already_subscribed": "You are already subscribed to loot alerts.",
         "loot_not_subscribed": "You are not subscribed to loot alerts.",
         "loot_unsubscribed": "You will no longer get loot alerts.",
+        "loot_deals_subscribed": "You will get a DM when a battle's round or battle loot pool has a red item going for under {red} damage or a gold item for under {gold}, in the last 10 minutes of the round. Each pool and rarity is sent once. You get none while you are on an economy build or cannot fight (health under 10 and no hunger left, or in debuff). Accept DMs from this server's members to receive them. Use `/unsubscribe loot_deals` to stop.",
+        "loot_deals_already_subscribed": "You are already subscribed to loot deals.",
+        "loot_deals_not_subscribed": "You are not subscribed to loot deals.",
+        "loot_deals_unsubscribed": "You will no longer get loot deals.",
         "regen_subscribed": {
             "one": "About {count} minute before each hourly regen, you will get a DM when the regen would push your health or hunger over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so you can spend it first. Each bar is reported once until it stops overflowing. You are only warned while your Pill buff lasts past the regen (not in debuff or without a buff). Only fight builds get these DMs. Accept DMs from this server's members to receive them. Use `/unsubscribe regen` to stop.",
             "other": "About {count} minutes before each hourly regen, you will get a DM when the regen would push your health or hunger over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so you can spend it first. Each bar is reported once until it stops overflowing. You are only warned while your Pill buff lasts past the regen (not in debuff or without a buff). Only fight builds get these DMs. Accept DMs from this server's members to receive them. Use `/unsubscribe regen` to stop."
@@ -1323,6 +1335,12 @@
         "reach_upper_bound": "🎯 Within your estimated damage: {item} at #{rank}, at most +{damage}",
         "no_reach": "🎯 No better rarity within your estimated damage",
         "footer": "Live pool snapshot: ranks move and a contested round lasts longer · the bonus counts patriotic, orders and MU HQ only (alliance, pacts, enemy, buildings and maluses are not visible) · food counted as the best food · /unsubscribe loot to stop"
+    },
+    "loot_deals": {
+        "title": "💎 Cheap red and gold loot",
+        "description": "Pool items going for less damage than the limits (🔴 under {red}, 🟠 under {gold}). Deal the damage shown to pass the rank shown and take the item, if nobody else moves.",
+        "line": "{battle} · {pool}\n{item} at #{rank}: **{damage}** damage · round can end in {eta} at the earliest",
+        "footer": "Live pool snapshot: damage keeps growing until the round ends, and a contested round lasts longer · /unsubscribe loot_deals to stop"
     },
     "mu_contracts": {
         "title": "{country} · Mercenary Auction",

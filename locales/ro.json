@@ -480,6 +480,10 @@
                 "name": "/subscribe loot | /unsubscribe loot",
                 "desc": "Primești un DM în ultimele ~10 minute ale fiecărei runde dintr-o bătălie în care ai lovit, cu pool-urile de loot ale rundei și ale bătăliei, ca în `/loot_targets`: locul, damage-ul și itemul tău, cât îți trebuie pentru locul următor și pentru o raritate mai bună și cine de sub tine îți poate lua raritatea. Estimează și damage-ul pe care îl mai poți da cu echipamentul, bonusul de bătălie, viața și foamea de acum, și cel mai bun item pe care îl atinge. Se trimit doar bătăliile în care ai un item sau poți ajunge la unul. Nu primești nimic cât ai build de economie sau nu ai puncte de skill, ori nu poți lupta (viață sub 10 și fără foame, sau în debuff). Contul tău de Discord trebuie să fie legat de jucătorul tău WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
             },
+            "subscriptions_loot_deals": {
+                "name": "/subscribe loot_deals | /unsubscribe loot_deals",
+                "desc": "Primești un DM când pool-ul de loot al rundei sau al bătăliei, într-o bătălie activă, are un item roșu (mitic) care se ia cu sub 3M damage sau unul auriu (legendar) cu sub 1M, în ultimele 10 minute ale rundei (când se poate încheia în 10 minute dacă tabăra din față câștigă fiecare tick). Prețul e damage-ul ultimului loc care are acea raritate: îl depășești și iei itemul, dacă ceilalți nu se mișcă. Fiecare pool și raritate se trimit o singură dată pe rundă (sau pe bătălie), iar toate ofertele noi de la o verificare vin într-un singur DM. Pool-ul e o imagine live: damage-ul crește până la finalul rundei, deci prețul poate urca. Bătăliile din turnee sunt sărite. Nu primești nimic cât ai build de economie sau nu ai puncte de skill, ori nu poți lupta (viață sub 10 și fără foame, sau în debuff); ofertele încă deschise îți sunt trimise când poți. Contul tău de Discord trebuie să fie legat de jucătorul tău WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
+            },
             "pills": {
                 "name": "/pills military_unit",
                 "desc": "Starea pastilelor într-o unitate militară configurată (cu sugestii): cine are pastilă, grupați după ora la care au luat-o, cine e în debuff, grupați după ora la care se termină (ambele cu timpul rămas), și luptătorii fără pastilă. Orele sunt afișate în fusul orar configurat."
@@ -625,6 +629,10 @@
             "loot_alerts": {
                 "name": "loot_alerts — la fiecare 2 minute",
                 "desc": "Rulează doar cât există abonați cu /subscribe loot. Când runda unei bătălii active se poate încheia în 10 minute (dacă tabăra din față câștigă fiecare tick), trimite în DM fiecărui abonat care a lovit în acea bătălie pool-urile de loot ale rundei și ale bătăliei și damage-ul pe care îl mai poate da, când are un item din pool sau poate ajunge la unul. Abonații cu build de economie, cu viață sub 10 și fără foame, sau în debuff nu primesc nimic. Fiecare abonat e verificat o dată pe rundă; rundele care se încheie deja când pornește botul sunt sărite. Abonații care au părăsit serverul sunt dezabonați."
+            },
+            "loot_deals": {
+                "name": "loot_deals — la fiecare 2 minute",
+                "desc": "Rulează doar cât există abonați cu /subscribe loot_deals. Citește pool-urile de loot ale rundei și ale bătăliei din fiecare bătălie activă (fără turnee) a cărei rundă se poate încheia în 10 minute (dacă tabăra din față câștigă fiecare tick) și trimite în DM abonaților cu build de luptă care pot lupta fiecare pool în care un item roșu se ia cu sub 3M damage sau unul auriu cu sub 1M, o singură dată pe pool și raritate. Ofertele deja deschise când pornește botul nu se trimit. Abonații care au părăsit serverul sunt dezabonați."
             },
             "monitor_nap": {
                 "name": "monitor_nap - la fiecare oră",
@@ -1301,6 +1309,10 @@
         "loot_already_subscribed": "Ești deja abonat la alertele de loot.",
         "loot_not_subscribed": "Nu ești abonat la alertele de loot.",
         "loot_unsubscribed": "Nu mai primești alerte de loot.",
+        "loot_deals_subscribed": "Vei primi un DM când pool-ul de loot al unei runde sau al unei bătălii are un item roșu care se ia cu sub {red} damage sau unul auriu cu sub {gold}, în ultimele 10 minute ale rundei. Fiecare pool și raritate se trimit o singură dată. Nu primești DM-uri cât ai build de economie sau nu poți lupta (viață sub 10 și fără foame, sau în debuff). Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe loot_deals` ca să te dezabonezi.",
+        "loot_deals_already_subscribed": "Abonamentul la ofertele de loot e deja activ.",
+        "loot_deals_not_subscribed": "Nu ai abonament la ofertele de loot.",
+        "loot_deals_unsubscribed": "Nu mai primești oferte de loot.",
         "regen_subscribed": {
             "one": "Cu aproximativ {count} minut înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața sau foamea peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Primești avertismente doar cât timp buff-ul de la pastilă durează după ora fixă (nu în debuff sau fără buff). Doar build-urile de luptă primesc aceste DM-uri. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi.",
             "few": "Cu aproximativ {count} minute înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața sau foamea peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Primești avertismente doar cât timp buff-ul de la pastilă durează după ora fixă (nu în debuff sau fără buff). Doar build-urile de luptă primesc aceste DM-uri. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi.",
@@ -1335,6 +1347,12 @@
         "reach_upper_bound": "🎯 În limita damage-ului estimat: {item} la #{rank}, cel mult +{damage}",
         "no_reach": "🎯 Nicio raritate mai bună în limita damage-ului estimat",
         "footer": "Imagine a pool-urilor live: locurile se schimbă, iar o rundă disputată durează mai mult · bonusul include doar patriotic, ordinele și HQ-ul MU (alianța, pactele, inamicul, clădirile și malusurile nu sunt vizibile) · mâncarea e socotită ca cea mai bună · /unsubscribe loot ca să te oprești"
+    },
+    "loot_deals": {
+        "title": "💎 Loot roșu și auriu ieftin",
+        "description": "Iteme din pool care se iau cu mai puțin damage decât limitele (🔴 sub {red}, 🟠 sub {gold}). Dă damage-ul arătat ca să depășești locul arătat și să iei itemul, dacă ceilalți nu se mișcă.",
+        "line": "{battle} · {pool}\n{item} la #{rank}: **{damage}** damage · runda se poate încheia cel mai devreme în {eta}",
+        "footer": "Imagine a pool-urilor live: damage-ul crește până la finalul rundei, iar o rundă disputată durează mai mult · /unsubscribe loot_deals ca să te oprești"
     },
     "mu_contracts": {
         "title": "{country} · Licitație de mercenari",
@@ -1715,6 +1733,9 @@
             "loot": {
                 "description": "Primește DM despre loot-ul tău în ultimele minute ale fiecărei runde în care ai lovit."
             },
+            "loot_deals": {
+                "description": "Primește DM când un pool de loot are un item roșu sub 3M damage sau unul auriu sub 1M."
+            },
             "regen": {
                 "description": "Primește DM înainte de regenerarea orară când ți-ar trece barele peste maxim."
             },
@@ -1729,6 +1750,9 @@
             },
             "loot": {
                 "description": "Nu mai primi DM-uri despre loot-ul tău când se încheie o rundă."
+            },
+            "loot_deals": {
+                "description": "Nu mai primi DM-uri despre itemele roșii și aurii ieftine din pool-urile de loot."
             },
             "regen": {
                 "description": "Nu mai primi DM-uri înainte de regenerarea orară despre barele pline."

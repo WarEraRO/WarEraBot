@@ -14,6 +14,7 @@
         "fight_ready": { "minutes": 5 },
         "gov_battle_tracker": { "minutes": 15 },
         "loot_alert_monitor": { "minutes": 2 },
+        "loot_deal_monitor": { "minutes": 2 },
         "mercenary_monitor": { "minutes": 1 },
         "military_unit_roles": { "hours": 3 },
         "monitor_nap": { "hours": 1 },
