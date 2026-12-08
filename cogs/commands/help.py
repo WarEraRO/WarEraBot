@@ -44,6 +44,7 @@ _COMMAND_IDS: List[str] = [
     "top_user_weekly_donations",
     "get_region_upgrade_cost",
     "run_job",
+    "toggle_event",
     "setlang",
     "server_ids",
     "start_contest",

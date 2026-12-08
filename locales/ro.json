@@ -393,6 +393,15 @@
         "failed": "Sarcina `{job}` a eșuat după {seconds}s: `{error}`",
         "finished": "Sarcina `{job}` s-a terminat în {seconds}s."
     },
+    "toggle_event": {
+        "on": "pornit",
+        "off": "oprit",
+        "unknown": "Eveniment necunoscut: `{event}`. Evenimente disponibile: {available}",
+        "failed": "Evenimentul `{event}` nu a putut fi schimbat: `{error}`",
+        "changed": "Evenimentul `{event}` este acum **{state}**. Rămâne {state} și după un restart.",
+        "unchanged": "Evenimentul `{event}` era deja **{state}**. Rămâne {state} și după un restart.",
+        "not_saved": "Evenimentul `{event}` este **{state}**, dar alegerea nu a putut fi salvată: se aplică doar până la următorul restart."
+    },
     "help": {
         "commands_title": "Comenzile botului",
         "commands_description": "Folosește comenzile slash de mai jos. Sugestiile automate sunt disponibile acolo unde se aplică.\nSfat: `/help topic:` deschide o singură comandă sau sarcină.",
@@ -530,6 +539,10 @@
             "run_job": {
                 "name": "/run_job job_name",
                 "desc": "Doar pentru dezvoltatori; comandanții pot rula doar skill_roles și military_unit_roles, membrii Guvernului doar fight_ready. Rulează acum o sarcină de fundal, o singură dată, fără să-i schimbe programul. E refuzată dacă sarcina rulează deja; o rulare programată care cade în timpul unei rulări forțate este sărită. Câmpul are sugestii."
+            },
+            "toggle_event": {
+                "name": "/toggle_event event enabled",
+                "desc": "Doar pentru dezvoltatori. Oprește sau repornește imediat unul dintre evenimentele botului (de exemplu newbie_welcome sau empty_tag). Se pot opri doar evenimente, nu sarcini sau comenzi. Alegerea este salvată, așa că evenimentul rămâne oprit și după un restart. Câmpul de eveniment are sugestii și arată dacă fiecare eveniment e pornit sau oprit."
             },
             "setlang": {
                 "name": "/setlang language",
@@ -1561,6 +1574,10 @@
         "run_job": {
             "description": "Rulează acum o sarcină de fundal, în afara programului ei (dezvoltatori, comandanți, Guvern).",
             "params": {"job_name": "Sarcina de fundal de rulat"}
+        },
+        "toggle_event": {
+            "description": "Oprește sau repornește unul dintre evenimentele botului (doar pentru dezvoltatori).",
+            "params": {"event": "Evenimentul de schimbat", "enabled": "True pornește evenimentul, False îl oprește"}
         },
         "fightstatus": {
             "description": "Afișează starea de luptă a luptătorilor sau a unei unități militare, paginat.",

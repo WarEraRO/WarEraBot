@@ -390,6 +390,15 @@
         "failed": "Job `{job}` failed after {seconds}s: `{error}`",
         "finished": "Job `{job}` finished in {seconds}s."
     },
+    "toggle_event": {
+        "on": "on",
+        "off": "off",
+        "unknown": "Unknown event `{event}`. Available events: {available}",
+        "failed": "Event `{event}` could not be changed: `{error}`",
+        "changed": "Event `{event}` is now **{state}**. It stays {state} after a restart.",
+        "unchanged": "Event `{event}` was already **{state}**. It stays {state} after a restart.",
+        "not_saved": "Event `{event}` is **{state}**, but the choice could not be saved: it applies only until the next restart."
+    },
     "help": {
         "commands_title": "Bot Commands",
         "commands_description": "Use the slash commands below. Autocomplete is available where applicable.\nTip: `/help topic:` opens a single command or job.",
@@ -527,6 +536,10 @@
             "run_job": {
                 "name": "/run_job job_name",
                 "desc": "Developers only; commanders can run only skill_roles and military_unit_roles, government members only fight_ready. Force a background job to run once now, without waiting for or changing its loop timer. Refused while the job is already running; a scheduled run due during a forced run is skipped. The job field supports autocomplete."
+            },
+            "toggle_event": {
+                "name": "/toggle_event event enabled",
+                "desc": "Developer-only. Turn one of the bot's events (such as newbie_welcome or empty_tag) off or back on, right away. Only events can be turned off, not jobs or commands. The choice is saved, so the event stays off after a restart. The event field supports autocomplete and shows whether each event is on or off."
             },
             "setlang": {
                 "name": "/setlang language",

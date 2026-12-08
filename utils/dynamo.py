@@ -369,6 +369,31 @@ def set_guild_language(guild_id, language: str) -> None:
     )
 
 
+def get_disabled_events(guild_id) -> list[str]:
+    """The event names turned off for a guild with /toggle_event; empty when none were stored."""
+    resp = _guild_settings().get_item(
+        Key={"guild_id": str(guild_id)},
+        ProjectionExpression="#e",
+        ExpressionAttributeNames={"#e": "disabled_events"},
+    )
+    item = resp.get("Item")
+    return list(item.get("disabled_events") or []) if item else []
+
+
+def set_disabled_events(guild_id, events: list[str]) -> None:
+    """Replace the event names turned off for a guild.
+
+    Stored as a list attribute, not a string set: DynamoDB rejects an empty set, and an empty list is
+    how every event is turned back on.
+    """
+    _guild_settings().update_item(
+        Key={"guild_id": str(guild_id)},
+        UpdateExpression="SET #e = :e",
+        ExpressionAttributeNames={"#e": "disabled_events"},
+        ExpressionAttributeValues={":e": sorted(events)},
+    )
+
+
 # ---------------------------------------------------------------------------
 # Job subscriptions  (hash key: subscription = "<job>:<target_id>", range key: discord_id)
 # ---------------------------------------------------------------------------
@@ -626,7 +651,7 @@ def ensure_tables(
                 raise
 
     # ------------------------------------------------------------------
-    # Guild settings table  (hash key: guild_id; attribute: language)
+    # Guild settings table  (hash key: guild_id; attributes: language, disabled_events)
     # ------------------------------------------------------------------
     try:
         client.describe_table(TableName=guild_settings_table)
