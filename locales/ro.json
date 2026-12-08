@@ -660,6 +660,10 @@
             "newbie_welcome": {
                 "name": "newbie_welcome - la primirea rolului Newbie",
                 "desc": "Când un membru primește rolul Newbie, îl menționează în chatul pentru începători (chats.ro_newbie) cu un mesaj de bun venit: linkul către ghidul pentru începători, primii pași, până la 5 unități militare configurate cu locuri libere (citite live, fără MU-urile \"fight\"), promovarea la Citizen și o invitație de a pune întrebări în chat. Nu postează nimic la repornire sau pentru membrii care aveau deja rolul."
+            },
+            "empty_tag": {
+                "name": "empty_tag - când un jucător postează doar taguri",
+                "desc": "Când mesajul unui jucător, în orice canal, conține doar taguri (membri, roluri, @everyone sau @here; spațiile, punctuația și emoji-urile nu contează ca text), îi răspunde cu un scurt mesaj că un tag singur primește rar răspuns și că două-trei cuvinte despre subiect ajută. Așteaptă mai întâi 60 de secunde și nu postează nimic dacă autorul trimite între timp alt mesaj în același canal, adaugă text în mesaj sau îl șterge. Ignoră boții, webhook-urile, răspunsurile (reply) și mesajele cu atașamente, stickere sau sondaj. Răspunsul îl menționează doar pe autor."
             }
         }
     },
@@ -1879,5 +1883,8 @@
         "reply_full": "**{player}** are deja {max} membri: {members}.",
         "reply_expired": "Lista aceasta nu mai e actuală; folosește-o pe cea mai nouă.",
         "reply_not_ready": "Lista se actualizează; încearcă din nou peste un minut."
+    },
+    "empty_tag": {
+        "reply": "👋 Un tag singur primește rar răspuns. Adaugă câteva cuvinte despre ce vrei să discutați."
     }
 }

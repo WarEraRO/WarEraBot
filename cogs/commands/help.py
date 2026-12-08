@@ -73,6 +73,7 @@ _JOB_IDS: List[str] = [
     "reddit_monitor",
     "article_mention",
     "newbie_welcome",
+    "empty_tag",
     "contest_tracker",
     "mu_challenge_tracker",
     "gov_weekly_ranking",

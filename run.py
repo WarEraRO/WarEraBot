@@ -115,6 +115,7 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.commands.mu_challenge")
 
         await self.load_extension("cogs.events.newbie_welcome")
+        await self.load_extension("cogs.events.empty_tag")
 
         guild = discord.Object(id=config["guild"])
 
