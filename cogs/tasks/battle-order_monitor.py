@@ -1,10 +1,10 @@
 """battle_order_monitor: Romania's battle orders, kept in priority order on one live board.
 
 Every run (``task_intervals.battle_order_monitor``) reads the active battles and keeps ``priority_cache``: one
-entry per battle where Romania has a country order, plus battles the government added by hand (``/priority
-add``). The list is shown on the battle board, one embed in ``channels.battle-orders`` (see
-`utils.battle_board`): the battles in priority order with their rounds score, the recent priority changes and
-the last manual update. A new Romanian order posts the board again (new message, old one deleted) so members
+entry per battle where Romania has a country order, plus battles the government added by hand before the
+``/priority`` commands were removed (kept from the stored board until they end). The list is shown on the
+battle board, one embed in ``channels.battle-orders`` (see `utils.battle_board`): the battles in priority
+order with their rounds score, the recent priority changes and the last manual update. A new Romanian order posts the board again (new message, old one deleted) so members
 get an unread mark; every other change edits it in place.
 
 Under the board, a menu of the battles and the buttons Top, Up, Down, Bottom, Deselect, Note, Skip (strike the
@@ -22,7 +22,6 @@ failed checks), so a partial listing doesn't lose its place or note.
 
 import asyncio
 import logging
-import re
 import time
 from datetime import datetime, timezone
 
@@ -47,7 +46,6 @@ EDIT_FAILURE_LIMIT = 3
 BOARD_CHANNEL_KEY = "battle-orders"
 
 ROMANIA_NAME = "Romania"
-BATTLE_LINK_RE = re.compile(r"https?://app\.warera\.io/battle/([A-Za-z0-9]+)")
 REGION_CACHE_TTL_SECONDS = 60 * 60
 TOURNAMENT_CACHE_TTL_SECONDS = 60 * 60
 # battle.type of tournament battles; they have no region or side country, only a tournamentTeam per side
@@ -161,10 +159,11 @@ class NoteModal(discord.ui.Modal):
 
 
 class BattleOrderMonitorJob(commands.Cog):
+    """Keeps Romania's battle orders in priority order and shows them on the battle board (see the module)."""
+
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self.priority_cache: list[dict] = []
-        self._removed_auto_tokens: set[str] = set()
         self._country_cache: dict[str, str] = {}
         self._country_id_cache: dict[str, tuple[str | None, float]] = {}
         self._regions_cache: dict[str, tuple[str, float]] = {}
@@ -190,7 +189,7 @@ class BattleOrderMonitorJob(commands.Cog):
         self._warned: set[str] = set()
         # serialises board posts and edits, so a repost and an edit never race
         self._board_lock = asyncio.Lock()
-        # serialises whole checks (the loop, Refresh, /priority refresh)
+        # serialises whole checks (the loop and the board's Refresh button)
         self._check_lock = asyncio.Lock()
         self.battle_order_monitor.start()
 
@@ -289,9 +288,6 @@ class BattleOrderMonitorJob(commands.Cog):
                         entry.get("token") == token or entry.get("battle_id") == battle_id
                         for entry in self.priority_cache
                     )
-                    removed = token in self._removed_auto_tokens
-                if removed:
-                    continue
                 # one entry per battle, also when Romania ordered both sides
                 if exists or any(entry.get("battle_id") == battle_id for entry in new_entries):
                     continue
@@ -347,8 +343,7 @@ class BattleOrderMonitorJob(commands.Cog):
             ]
             added: list[dict] = []
             for entry in new_entries + restored:
-                # by battle: /priority add may have listed the battle while this run built its entry,
-                # and a menu with two options of the same battle is rejected by Discord
+                # by battle: a menu with two options of the same battle is rejected by Discord
                 if not any(existing.get("battle_id") == entry.get("battle_id") for existing in self.priority_cache):
                     self.priority_cache.append(entry)
                     added.append(entry)
@@ -359,11 +354,6 @@ class BattleOrderMonitorJob(commands.Cog):
             if stored is not None and self._stored is stored and not waiting:
                 self._apply_stored(stored)
                 self._stored = None
-            self._removed_auto_tokens = {
-                token
-                for token in self._removed_auto_tokens
-                if token.split(":", 1)[0] in active_battle_ids
-            }
             self._scores = {battle_id: score for battle_id, score in self._scores.items() if battle_id in active_battle_ids}
             self._clear_stale_selection()
 
@@ -438,142 +428,6 @@ class BattleOrderMonitorJob(commands.Cog):
         """Forget the selected battle once it left the list (lock held)."""
         if self._selected and not any(entry.get("battle_id") == self._selected for entry in self.priority_cache):
             self._selected = None
-
-    async def add_priority_from_link(
-        self, link: str, description: str = "", actor: discord.abc.User | None = None
-    ) -> tuple[bool, str, dict | None]:
-        """Add an active battle by hand (``/priority add``) and post the board again.
-
-        Args:
-            link: The battle's WarEra link.
-            description: Its note (cut to `utils.battle_board.NOTE_LIMIT` characters).
-            actor: The member who added it, shown in the board's recent changes.
-
-        Returns:
-            ``(added, translation key of the result message, entry)``.
-        """
-        battle_id = self._parse_battle_id(link)
-        if not battle_id:
-            return False, "battle_orders.invalid_link", None
-
-        battles = await warera.battles.get_active()
-        if battles is None:
-            return False, "battle_orders.fetch_failed", None
-        battle = next((item for item in battles if self._battle_id(item) == battle_id), None)
-        if not battle:
-            return False, "battle_orders.not_active", None
-
-        tournament = await self._tournament_context(battle)
-        if tournament is not None and tournament["type"] != COUNTRY_TOURNAMENT_TYPE:
-            if tournament["type"] is None:
-                return False, "battle_orders.tournament_fetch_failed", None
-            return False, "battle_orders.only_country_tournaments", None
-
-        await self._get_country_id(ROMANIA_NAME)
-        side_name, side, opponent_side_name, opponent = self._preferred_side_for_manual_entry(battle, tournament)
-        token = self._entry_token(battle_id, side_name, "manual")
-
-        entry = await self._build_entry(
-            battle,
-            side_name,
-            side,
-            opponent_side_name,
-            opponent,
-            source="manual",
-            description=bb.clean_note(description),
-            tournament=tournament,
-        )
-        entry["token"] = token
-
-        async with self._lock:
-            if any(existing.get("battle_id") == battle_id for existing in self.priority_cache):
-                return False, "battle_orders.already_listed", None
-            self._removed_auto_tokens = {
-                removed_token
-                for removed_token in self._removed_auto_tokens
-                if removed_token.split(":", 1)[0] != battle_id
-            }
-            self.priority_cache.append(entry)
-
-        await self._record_change(actor, "battle_board.change.added", entry)
-        await self.update_board(repost=True)
-        return True, "battle_orders.priority_added", entry
-
-    async def set_description(
-        self, entry_number: int, description: str, actor: discord.abc.User | None = None
-    ) -> bool:
-        """Set the note of priority ``entry_number`` (``/priority set``), cut to the board's note limit.
-
-        Returns:
-            False when there is no such priority.
-        """
-        async with self._lock:
-            if entry_number < 1 or entry_number > len(self.priority_cache):
-                return False
-            entry = self.priority_cache[entry_number - 1]
-            note = bb.clean_note(description)
-            unchanged = (entry.get("description") or "") == note
-            entry["description"] = note
-            entry = dict(entry)
-        if unchanged:
-            return True
-        key = "battle_board.change.note_set" if entry["description"] else "battle_board.change.note_removed"
-        await self._record_change(actor, key, entry)
-        await self.update_board()
-        return True
-
-    async def remove_priority(self, entry_number: int, actor: discord.abc.User | None = None) -> dict | None:
-        """Remove priority ``entry_number`` (``/priority remove``); its order isn't added back while it lasts.
-
-        Returns:
-            The removed entry, or None when there is no such priority.
-        """
-        async with self._lock:
-            if entry_number < 1 or entry_number > len(self.priority_cache):
-                return None
-            entry = self.priority_cache.pop(entry_number - 1)
-            if entry.get("battle_id") and entry.get("side_name"):
-                self._removed_auto_tokens.add(
-                    self._entry_token(entry["battle_id"], entry["side_name"], "romania")
-                )
-            self._clear_stale_selection()
-        await self._record_change(actor, "battle_board.change.removed", entry)
-        await self.update_board()
-        return entry
-
-    async def move_priorities(
-        self, entry_number_a: int, entry_number_b: int, actor: discord.abc.User | None = None
-    ) -> str | None:
-        """Swap two priorities (``/priority move``).
-
-        Returns:
-            None when they were swapped, else the translation key of why not: a number that is not a
-            priority (``battle_orders.invalid_numbers``) or a skipped battle, which stays where Skip put it
-            until it is restored (``battle_orders.skipped_cannot_move``).
-        """
-        async with self._lock:
-            if (
-                entry_number_a < 1
-                or entry_number_b < 1
-                or entry_number_a > len(self.priority_cache)
-                or entry_number_b > len(self.priority_cache)
-            ):
-                return "battle_orders.invalid_numbers"
-            index_a = entry_number_a - 1
-            index_b = entry_number_b - 1
-            if entry_number_a != entry_number_b and (
-                self.priority_cache[index_a].get("skipped") or self.priority_cache[index_b].get("skipped")
-            ):
-                return "battle_orders.skipped_cannot_move"
-            self.priority_cache[index_a], self.priority_cache[index_b] = (
-                self.priority_cache[index_b],
-                self.priority_cache[index_a],
-            )
-        if entry_number_a != entry_number_b:
-            await self._record_change(actor, "battle_board.change.swap", None, first=entry_number_a,
-                                      second=entry_number_b)
-            await self.update_board()
-        return None
 
     async def get_priorities(self) -> list[dict]:
         """Copies of the priority entries in board order (skipped battles keep their number)."""
@@ -651,7 +505,7 @@ class BattleOrderMonitorJob(commands.Cog):
         """
         guild = guild or self.bot.get_guild(config["guild"])
         channel = self._board_channel(guild)
-        # nothing is shown before the stored board was applied, or a /priority change would overwrite it
+        # nothing is shown before the stored board was applied, or an early update would overwrite it
         if channel is None or not self._recovered or not self._seeded or self._stored is not None:
             return False
         async with self._board_lock:
@@ -1126,10 +980,6 @@ class BattleOrderMonitorJob(commands.Cog):
 
     def _entry_token(self, battle_id: str, side_name: str, source: str) -> str:
         return f"{battle_id}:{side_name}:{source}"
-
-    def _parse_battle_id(self, link: str) -> str | None:
-        match = BATTLE_LINK_RE.search(link or "")
-        return match.group(1) if match else None
 
 
 async def setup(bot: commands.Bot):
