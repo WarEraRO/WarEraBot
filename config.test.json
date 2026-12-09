@@ -11,6 +11,7 @@
         "buff_monitor": { "minutes": 10 },
         "commander_roles": { "hours": 3 },
         "contest_tracker": { "minutes": 1 },
+        "contract_requests": { "minutes": 5 },
         "fight_ready": { "minutes": 5 },
         "gov_battle_tracker": { "minutes": 15 },
         "loot_alert_monitor": { "minutes": 2 },
@@ -41,8 +42,13 @@
         "government": [
             1413526242489139240,
             1413526297145118730,
-            1413526391382737038
+            1413526391382737038,
+            1534196721138274344,
+            1534187535297937419
         ],
+        "cabinets": {
+            "mod" : 1413526322902208695
+        },
         "commander": 1504183257703514263,
         "social": 1491501287504740362,
         "developer": 1541160622710984866
@@ -57,6 +63,7 @@
         "reports": 1465417729812074741,
         "bounties": 1465417729812074741,
         "contracts": 1465417729812074741,
+        "contract_requests": 1465417729812074741,
         "articles": 1465417729812074741,
         "government": 1465417729812074741,
         "government_rankings": 1465417729812074741,

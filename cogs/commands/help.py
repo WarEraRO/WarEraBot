@@ -83,6 +83,7 @@ _JOB_IDS: List[str] = [
     "gov_monthly_ranking",
     "war_priority",
     "welcome_gifts",
+    "contract_requests",
 ]
 
 _COMMANDS_PER_PAGE = 3
