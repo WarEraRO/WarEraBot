@@ -6,7 +6,8 @@ reads, in one batch, Romania's war declarations and peace treaties of the last 2
 that ended in the last 24 h and its active battles, and works out each war's holder and end from them.
 Whichever side holds the priority, Romania or the enemy, it posts to `channels.government_mod_cabinet`
 once when the end is 3 h away, once at 1 h and once at 10 min, tagging the `roles.government` roles and
-the `roles.cabinets.mod` role. Nothing is posted while Romania and that enemy fight a battle in the war:
+the `roles.cabinets.mod` role as a silent message (@silent: mentioned, but no push or desktop
+notification). Nothing is posted while Romania and that enemy fight a battle in the war:
 the battle's winner gets a fresh priority, which starts a new series.
 
 Before an alert is posted, the war is read with `war.getById` (one batched request, only when an alert
@@ -136,7 +137,7 @@ def format_remaining(delta: timedelta) -> str:
 
 
 class WarPriorityJob(commands.Cog):
-    """Background job posting war priority alerts, with role tags, to the government mod cabinet channel."""
+    """Background job posting war priority alerts, with silent role tags, to the government mod cabinet channel."""
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -312,11 +313,13 @@ class WarPriorityJob(commands.Cog):
                 roles = self._alert_roles(guild)
             other = info["enemy"] if holder == self._country_id else self._country_id
             try:
-                # Only the configured roles may ping, whatever the embed or the bot's defaults allow.
+                # Only the configured roles may be mentioned, whatever the embed or the bot's defaults allow.
+                # Sent as @silent: the roles are still highlighted, but no push or desktop notification goes out.
                 await channel.send(
                     content=" ".join(role.mention for role in roles) or None,
                     embed=self._build_embed(tr, holder, other, end, now),
                     allowed_mentions=discord.AllowedMentions(everyone=False, users=False, roles=roles),
+                    silent=True,
                 )
             except discord.DiscordException as error:
                 if key not in self._send_failed:
