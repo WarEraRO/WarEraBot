@@ -5,7 +5,9 @@ entry per battle where Romania has a country order, plus battles the government 
 ``/priority`` commands were removed (kept from the stored board until they end). The list is shown on the
 battle board, one embed in ``channels.battle-orders`` (see `utils.battle_board`): the battles in priority
 order with their rounds score, the recent priority changes and the last manual update. A new Romanian order posts the board again (new message, old one deleted) so members
-get an unread mark; every other change edits it in place.
+get an unread mark; every other change edits it in place. At most every KEEP_LAST_INTERVAL_SECONDS the
+scheduled run also checks that the board is still the channel's newest message, and posts it again when
+other messages were sent after it.
 
 Under the board, a menu of the battles and the buttons Top, Up, Down, Bottom, Deselect, Note, Skip (strike the
 battle through as dropped although its order is still up and move it to the bottom, where it can't be moved;
@@ -43,6 +45,8 @@ BOARD_HISTORY_LIMIT = 500
 MISSING_CHECKS_LIMIT = 3
 # board edits that may fail in a row (other than "message deleted") before a new board is posted
 EDIT_FAILURE_LIMIT = 3
+# how often the scheduled run checks that the board is the channel's newest message (reposted when not)
+KEEP_LAST_INTERVAL_SECONDS = 60 * 60
 BOARD_CHANNEL_KEY = "battle-orders"
 
 ROMANIA_NAME = "Romania"
@@ -181,6 +185,8 @@ class BattleOrderMonitorJob(commands.Cog):
         self._board_signature: str | None = None
         self._edit_failures = 0
         self._stale_boards: set[int] = set()
+        # time.monotonic() of the last check that the board is the channel's newest message (None: not yet)
+        self._last_position_check: float | None = None
         self._recovered = False
         # the board read back after a restart, applied to the entries by the next successful check
         self._stored: bb.StoredBoard | None = None
@@ -206,15 +212,22 @@ class BattleOrderMonitorJob(commands.Cog):
 
     @tasks.loop(**task_interval("battle_order_monitor"))
     async def battle_order_monitor(self):
-        """Run check_orders on every tick of the ``task_intervals.battle_order_monitor`` loop, posting new orders."""
-        await self.check_orders(notify=True)
+        """Run check_orders on every tick of the ``task_intervals.battle_order_monitor`` loop.
+
+        New orders are posted, and the board is kept the channel's newest message (checked at most every
+        KEEP_LAST_INTERVAL_SECONDS; a ``/run_job`` run checks it at once).
+        """
+        if asyncio.current_task() is not self.battle_order_monitor.get_task():
+            # forced by /run_job: check the board's position now instead of waiting for the hour
+            self._last_position_check = None
+        await self.check_orders(notify=True, keep_last=True)
 
     @battle_order_monitor.before_loop
     async def before_battle_order_monitor(self):
         """Wait until the bot is ready, so the guild and the board channel are cached."""
         await self.bot.wait_until_ready()
 
-    async def check_orders(self, notify: bool = True) -> int:
+    async def check_orders(self, notify: bool = True, keep_last: bool = False) -> int:
         """Add Romania's new battle orders to the priority list, update the board and return how many were added.
 
         Args:
@@ -222,15 +235,17 @@ class BattleOrderMonitorJob(commands.Cog):
                 otherwise the board is only edited. Ignored by the first check that fetches the battles after
                 a restart: it only rebuilds the list (in the order the board stored), so orders announced
                 before the restart are not announced again.
+            keep_last: Passed to `update_board`: post the board again when it is no longer the channel's
+                newest message (checked at most every KEEP_LAST_INTERVAL_SECONDS).
 
         After a restart, while a battle of the stored board can't be read (at most MISSING_CHECKS_LIMIT
         runs), the list is kept but the board isn't touched, so its stored order and notes aren't lost.
         """
         # one check at a time: a Refresh press during a scheduled run would otherwise post the board twice
         async with self._check_lock:
-            return await self._check_orders(notify)
+            return await self._check_orders(notify, keep_last)
 
-    async def _check_orders(self, notify: bool) -> int:
+    async def _check_orders(self, notify: bool, keep_last: bool = False) -> int:
         """The body of `check_orders` (``_check_lock`` held)."""
         guild = self.bot.get_guild(config["guild"])
         if guild is None:
@@ -368,7 +383,7 @@ class BattleOrderMonitorJob(commands.Cog):
             self._seeded = True
             logger.info("Battle order monitor seeded with %d orders", len(new_entries))
 
-        await self.update_board(guild, repost=repost)
+        await self.update_board(guild, repost=repost, keep_last=keep_last)
         return len(new_entries)
 
     async def _recheck_missing(self, battles: list[dict]) -> set[str]:
@@ -491,7 +506,9 @@ class BattleOrderMonitorJob(commands.Cog):
             self._recovered = True
         return True
 
-    async def update_board(self, guild: discord.Guild | None = None, repost: bool = False) -> bool:
+    async def update_board(
+        self, guild: discord.Guild | None = None, repost: bool = False, keep_last: bool = False,
+    ) -> bool:
         """Show the current list on the board: edit it when its content changed, or post it again.
 
         Args:
@@ -499,6 +516,9 @@ class BattleOrderMonitorJob(commands.Cog):
             repost: Send the board as a new message and delete the old one (a new order). A board that
                 can't be edited (deleted by someone, or EDIT_FAILURE_LIMIT failed edits in a row) is also
                 posted again.
+            keep_last: When KEEP_LAST_INTERVAL_SECONDS passed since the last such check (or none was made
+                since the start), read the channel's newest message and post the board again when it isn't
+                the board, so it stays at the bottom of the channel. A failed read is retried next call.
 
         Returns:
             True when the board shows the current state.
@@ -520,6 +540,8 @@ class BattleOrderMonitorJob(commands.Cog):
             options = bb.select_options(tr, entries, selected)
             signature = bb.signature(embed, options)
             board_id = self._board_id
+            if not repost and board_id is not None and keep_last and self._position_check_due():
+                repost = await self._buried(channel, board_id)
             if not repost and board_id is not None:
                 if signature == self._board_signature:
                     return True
@@ -549,6 +571,8 @@ class BattleOrderMonitorJob(commands.Cog):
                 )
             except discord.HTTPException:
                 logger.warning("battle board: could not post the board", exc_info=True)
+                # a board found buried is checked (and posted) again next run, not an hour later
+                self._last_position_check = None
                 return False
             # the new board is kept before the old one is deleted, so a failure never leaves none
             self._board_id, self._board_signature = message.id, signature
@@ -557,6 +581,28 @@ class BattleOrderMonitorJob(commands.Cog):
                 self._stale_boards.add(board_id)
             await self._delete_stale(channel)
             return True
+
+    def _position_check_due(self) -> bool:
+        """Whether KEEP_LAST_INTERVAL_SECONDS passed since the last check that the board is the newest message."""
+        last = self._last_position_check
+        return last is None or time.monotonic() - last >= KEEP_LAST_INTERVAL_SECONDS
+
+    async def _buried(self, channel, board_id: int) -> bool:
+        """Whether messages were sent after the board, read from the channel's newest message.
+
+        Records the check time only when the history was read, so a failed read is retried at the next run
+        instead of an hour later. Returns False when the history can't be read (the board is then left alone).
+        """
+        try:
+            newest = [message async for message in channel.history(limit=1)]
+        except discord.HTTPException:
+            logger.warning("battle board: could not read the channel's newest message", exc_info=True)
+            return False
+        self._last_position_check = time.monotonic()
+        if newest and newest[0].id != board_id:
+            logger.info("battle board: other messages were sent after the board; posting it again at the bottom")
+            return True
+        return False
 
     async def _delete_stale(self, channel):
         """Delete the old boards; one that fails (other than already gone) is retried at the next update."""
