@@ -362,7 +362,11 @@
                 "few": "{count} locuri libere",
                 "other": "{count} de locuri libere"
             },
-            "none": "Întreabă aici în chat ce unitate militară recrutează."
+            "none": "Întreabă aici în chat ce unitate militară recrutează.",
+            "own_name": "🪖 Unitatea ta militară",
+            "joined": "Ești deja în **[{name}]({link})**. Treci să-ți saluți colegii în {channel}!",
+            "joined_no_channel": "Ești deja în **[{name}]({link})**. Treci să-ți saluți colegii!",
+            "unconfigured": "Ești în [{name}]({link}), dar unitatea asta nu e configurată încă pe serverul nostru, așa că nu are rol sau canal aici."
         },
         "promotion": {
             "name": "🎖️ Promovarea la {citizen}",
@@ -680,7 +684,7 @@
             },
             "newbie_welcome": {
                 "name": "newbie_welcome - la primirea rolului Newbie",
-                "desc": "Când un membru primește rolul Newbie, îl menționează în chatul pentru începători (chats.ro_newbie) cu un mesaj de bun venit: linkul către ghidul pentru începători, primii pași, până la 5 unități militare configurate cu locuri libere (citite live, fără MU-urile \"fight\"), promovarea la Citizen și o invitație de a pune întrebări în chat. Nu postează nimic la repornire sau pentru membrii care aveau deja rolul."
+                "desc": "Când un membru primește rolul Newbie, îl menționează în chatul pentru începători (chats.ro_newbie) cu un mesaj de bun venit: linkul către ghidul pentru începători, primii pași, o secțiune despre unitatea militară, promovarea la Citizen și o invitație de a pune întrebări în chat. Jucătorul e găsit după legătura din baza de date sau după nickname: cel dintr-o unitate militară configurată primește rolul ei și e trimis în canalul ei să-și salute colegii; ceilalți văd până la 5 unități configurate cu locuri libere (citite live, fără MU-urile \"fight\"), cu o notă când unitatea lor nu e configurată. Nu postează nimic la repornire sau pentru membrii care aveau deja rolul."
             },
             "empty_tag": {
                 "name": "empty_tag - când un jucător postează doar taguri",
