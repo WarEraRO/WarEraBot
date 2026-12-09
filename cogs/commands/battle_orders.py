@@ -3,6 +3,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from config import config
+from utils.battle_board import NOTE_LIMIT
 from utils.i18n import Translator, get_translator
 
 
@@ -85,7 +86,7 @@ class BattleOrders(commands.Cog):
         self,
         interaction: discord.Interaction,
         entry_number: int,
-        description: str,
+        description: app_commands.Range[str, 1, NOTE_LIMIT],
     ):
         tr = await get_translator(interaction.guild_id)
         if not self._member_has_government(interaction.user):
@@ -100,7 +101,7 @@ class BattleOrders(commands.Cog):
         if monitor is None:
             return
 
-        updated = await monitor.set_description(entry_number, description)
+        updated = await monitor.set_description(entry_number, description, actor=interaction.user)
         if not updated:
             await interaction.followup.send(tr("battle_orders.invalid_number"))
             return
@@ -115,7 +116,7 @@ class BattleOrders(commands.Cog):
         self,
         interaction: discord.Interaction,
         link: str,
-        description: str,
+        description: app_commands.Range[str, 1, NOTE_LIMIT],
     ):
         tr = await get_translator(interaction.guild_id)
         if not self._member_has_government(interaction.user):
@@ -130,7 +131,7 @@ class BattleOrders(commands.Cog):
         if monitor is None:
             return
 
-        added, message_key, entry = await monitor.add_priority_from_link(link, description)
+        added, message_key, entry = await monitor.add_priority_from_link(link, description, actor=interaction.user)
         if not added:
             await interaction.followup.send(tr(message_key))
             return
@@ -170,9 +171,9 @@ class BattleOrders(commands.Cog):
         if monitor is None:
             return
 
-        moved = await monitor.move_priorities(entry_number_a, entry_number_b)
-        if not moved:
-            await interaction.followup.send(tr("battle_orders.invalid_numbers"))
+        refusal = await monitor.move_priorities(entry_number_a, entry_number_b, actor=interaction.user)
+        if refusal is not None:
+            await interaction.followup.send(tr(refusal))
             return
         await interaction.followup.send(tr("battle_orders.swapped", first=entry_number_a, second=entry_number_b))
 
@@ -196,7 +197,7 @@ class BattleOrders(commands.Cog):
         if monitor is None:
             return
 
-        removed = await monitor.remove_priority(entry_number)
+        removed = await monitor.remove_priority(entry_number, actor=interaction.user)
         if not removed:
             await interaction.followup.send(tr("battle_orders.invalid_number"))
             return

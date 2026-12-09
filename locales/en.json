@@ -439,7 +439,7 @@
             },
             "priority": {
                 "name": "/priority list | /priority refresh | /priority add link description | /priority set entry_number description | /priority move entry_number_a entry_number_b | /priority remove entry_number",
-                "desc": "Manage battle order priorities from the battle order monitor cache. `list` shows active priorities with descriptions; government-only actions can refresh Romania order checks, add an active battle manually, set order descriptions, swap priorities, or remove a priority so it is not auto-added again unless manually added."
+                "desc": "Manage battle order priorities from the battle order monitor cache. `list` shows active priorities with descriptions; government-only actions can refresh Romania order checks, add an active battle manually, set order descriptions (notes, up to 95 characters), swap priorities, or remove a priority so it is not auto-added again unless manually added. Every change also shows on the battle board in the battle-orders channel."
             },
             "fightstatus": {
                 "name": "/fightstatus [military_unit]",
@@ -637,7 +637,7 @@
             },
             "battle_order_monitor": {
                 "name": "battle-order_monitor - every 5 minutes",
-                "desc": "Checks active battles for Romania country orders, adds new matches to the battle order priority cache, posts alerts in the battle-orders channel, and removes priorities for battles that ended."
+                "desc": "Keeps the battle board in the battle-orders channel: Romania's battles with an active country order, in priority order, with the rounds score, notes and recent priority changes. A new order posts the board again; other changes edit it. Government members pick a battle in the menu and use Top, Up, Down, Bottom, Deselect, Note, Skip (strike it through as dropped and move it to the bottom, where it can't be moved; press again to restore it in place) and Refresh. Battles that ended leave the board."
             },
             "reddit_monitor": {
                 "name": "reddit_monitor - every 5 minutes",
@@ -776,13 +776,56 @@
         "only_country_tournaments": "Only country tournament battles can be added as priorities.",
         "already_listed": "That battle is already in the priority list.",
         "priority_added": "Priority added.",
-        "manual_added": "A new priority was added: {title} in [{region}]({link})",
-        "battle_link": "Battle Link: {link}",
+        "skipped_cannot_move": "A skipped battle can't be moved. Restore it with Skip on the battle board first.",
         "unknown_region": "Unknown region",
         "tournament": "Tournament",
-        "tournament_order": "{country} put an order in the [tournament]({link}) against {opponents}",
-        "order_placed": "{country} placed an order for the {side} {side_country} against {opponent_side} {opponent_country} in [{region}]({link})",
         "tournament_title": "Tournament: {side} {side_team} - {opponent_team} {opponent_side}"
+    },
+    "battle_board": {
+        "title": "⚔️ Romania — Battle Board",
+        "empty": "Romania has no active battle orders right now.",
+        "more": "…+{count} more (see the menu)",
+        "open": "open",
+        "changes_title": "Recent priority changes",
+        "last_update": "Last manual update by {member} · {date} ({relative})",
+        "footer": "Priority set by the Romanian Government · ⏫ top  🔼 up  🔽 down  ⏬ bottom  ✖️ deselect  📝 note  🚫 skip",
+        "placeholder": "Select a battle to reprioritize…",
+        "no_battles_option": "No battles",
+        "button": {
+            "top": "Top",
+            "up": "Up",
+            "down": "Down",
+            "bottom": "Bottom",
+            "deselect": "Deselect",
+            "note": "Note",
+            "skip": "Skip",
+            "refresh": "Refresh"
+        },
+        "note_modal": {
+            "title": "Battle note",
+            "label": "Note (leave empty to remove it)",
+            "placeholder": "e.g. hit only after 20:00, wait for the MU order"
+        },
+        "change": {
+            "move": "Prio {old} → {new} on {battle}",
+            "swap": "Prio {first} ⇄ {second}",
+            "skip": "Skipped {battle}",
+            "unskip": "Restored {battle}",
+            "note_set": "Note on {battle}",
+            "note_removed": "Note removed on {battle}",
+            "added": "Added by hand: {battle}",
+            "removed": "Removed {battle}"
+        },
+        "reply": {
+            "not_government": "Only government members can change the priorities.",
+            "not_ready": "The battle board is still loading. Try again in a few minutes.",
+            "outdated": "This board is outdated. Use the newest one in the channel.",
+            "select_first": "Select a battle in the menu first.",
+            "gone": "That battle is no longer on the board.",
+            "already_top": "{battle} is already at the top.",
+            "already_bottom": "{battle} is already at the bottom.",
+            "skipped_locked": "{battle} is skipped and can't be moved. Press Skip again to restore it first."
+        }
     },
     "mu_stray": {
         "title": "Military Unit Strays",

@@ -442,7 +442,7 @@
             },
             "priority": {
                 "name": "/priority list | /priority refresh | /priority add link description | /priority set entry_number description | /priority move entry_number_a entry_number_b | /priority remove entry_number",
-                "desc": "Gestionează prioritățile ordinelor de luptă din memoria monitorului de ordine. `list` arată prioritățile active cu descrieri; acțiunile rezervate guvernului pot reîmprospăta verificarea ordinelor României, adăuga manual o bătălie activă, seta descrieri, inversa priorități sau elimina o prioritate ca să nu mai fie adăugată automat decât manual."
+                "desc": "Gestionează prioritățile ordinelor de luptă din memoria monitorului de ordine. `list` arată prioritățile active cu descrieri; acțiunile rezervate guvernului pot reîmprospăta verificarea ordinelor României, adăuga manual o bătălie activă, seta descrieri (note, cel mult 95 de caractere), inversa priorități sau elimina o prioritate ca să nu mai fie adăugată automat decât manual. Orice schimbare apare și pe panoul bătăliilor din canalul battle-orders."
             },
             "fightstatus": {
                 "name": "/fightstatus [military_unit]",
@@ -640,7 +640,7 @@
             },
             "battle_order_monitor": {
                 "name": "battle-order_monitor - la fiecare 5 minute",
-                "desc": "Caută în bătăliile active ordinele de țară ale României, adaugă potrivirile noi în lista de priorități, postează alerte în canalul battle-orders și elimină prioritățile bătăliilor încheiate."
+                "desc": "Ține la zi panoul bătăliilor din canalul battle-orders: bătăliile cu ordin de țară activ al României, în ordinea priorității, cu scorul rundelor, notele și schimbările recente de prioritate. Un ordin nou repostează panoul; celelalte schimbări îl editează. Membrii guvernului aleg o bătălie din meniu și folosesc Prima, Sus, Jos, Ultima, Deselectează, Notă, Renunță (o taie ca abandonată și o mută pe ultimul loc, de unde nu mai poate fi mutată; încă o apăsare o reia pe loc) și Reîmprospătează. Bătăliile încheiate dispar de pe panou."
             },
             "reddit_monitor": {
                 "name": "reddit_monitor - la fiecare 5 minute",
@@ -779,13 +779,56 @@
         "only_country_tournaments": "Doar bătăliile din turneele de țări pot fi adăugate ca priorități.",
         "already_listed": "Bătălia este deja în lista de priorități.",
         "priority_added": "Prioritate adăugată.",
-        "manual_added": "A fost adăugată o prioritate nouă: {title} în [{region}]({link})",
-        "battle_link": "Link bătălie: {link}",
+        "skipped_cannot_move": "O bătălie abandonată nu poate fi mutată. Reia-o mai întâi cu Renunță din panoul bătăliilor.",
         "unknown_region": "Regiune necunoscută",
         "tournament": "Turneu",
-        "tournament_order": "{country} a dat un ordin în [turneu]({link}), contra {opponents}",
-        "order_placed": "{country} a dat un ordin: {side} {side_country} contra {opponent_side} {opponent_country}, în [{region}]({link})",
         "tournament_title": "Turneu: {side} {side_team} - {opponent_team} {opponent_side}"
+    },
+    "battle_board": {
+        "title": "⚔️ România — Panoul bătăliilor",
+        "empty": "România nu are acum ordine de luptă active.",
+        "more": "…+{count} (vezi meniul)",
+        "open": "deschide",
+        "changes_title": "Schimbări recente de prioritate",
+        "last_update": "Ultima actualizare manuală: {member} · {date} ({relative})",
+        "footer": "Prioritate stabilită de Guvernul României · ⏫ prima  🔼 sus  🔽 jos  ⏬ ultima  ✖️ deselectează  📝 notă  🚫 renunță",
+        "placeholder": "Alege o bătălie pentru a-i schimba prioritatea…",
+        "no_battles_option": "Nicio bătălie",
+        "button": {
+            "top": "Prima",
+            "up": "Sus",
+            "down": "Jos",
+            "bottom": "Ultima",
+            "deselect": "Deselectează",
+            "note": "Notă",
+            "skip": "Renunță",
+            "refresh": "Reîmprospătează"
+        },
+        "note_modal": {
+            "title": "Notă pentru bătălie",
+            "label": "Notă (lasă gol pentru a o șterge)",
+            "placeholder": "ex.: loviți doar după ora 20:00, așteptați ordinul UM"
+        },
+        "change": {
+            "move": "Prioritate {old} → {new}: {battle}",
+            "swap": "Prioritate {first} ⇄ {second}",
+            "skip": "Renunțat la: {battle}",
+            "unskip": "Reluată: {battle}",
+            "note_set": "Notă: {battle}",
+            "note_removed": "Notă ștearsă: {battle}",
+            "added": "Adăugată manual: {battle}",
+            "removed": "Eliminată: {battle}"
+        },
+        "reply": {
+            "not_government": "Doar membrii guvernului pot schimba prioritățile.",
+            "not_ready": "Panoul bătăliilor încă se încarcă. Încearcă din nou în câteva minute.",
+            "outdated": "Acest panou nu mai e actual. Folosește-l pe cel mai nou din canal.",
+            "select_first": "Alege mai întâi o bătălie din meniu.",
+            "gone": "Bătălia nu mai este pe panou.",
+            "already_top": "{battle} este deja pe primul loc.",
+            "already_bottom": "{battle} este deja pe ultimul loc.",
+            "skipped_locked": "Bătălia {battle} este abandonată și nu poate fi mutată. Apasă din nou Renunță ca s-o reiei."
+        }
     },
     "mu_stray": {
         "title": "Rătăciți din unitățile militare",
