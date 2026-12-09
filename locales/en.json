@@ -385,6 +385,37 @@
         "roles_title": "Roles ({page}/{pages})",
         "no_category": "No category"
     },
+    "channel_history": {
+        "not_found": "Channel not found, or you can't read it. Pick a channel from the list.",
+        "bot_no_access": "I can't read the message history of {channel}.",
+        "busy": "Your previous export is still running. Try again once it finishes.",
+        "failed": "Could not read the channel's messages. Please try again later.",
+        "send_failed": "Could not send you the file. Please try again later.",
+        "empty": "{channel} has no messages from the last {days} days.",
+        "too_large": "The export is too large to send, even zipped. Choose a shorter period.",
+        "sent": "Sent you a private message with the history of {channel} (last {days} days, messages: {count}).",
+        "truncated": "Only the newest {max} messages were included.",
+        "dm_closed": "I couldn't send you a private message (your DMs from this server may be closed), so here is the file, visible only to you.",
+        "dm_intro": "📄 History of **{channel}** ({server}) for the last {days} days; messages: {count}.\nTo summarize it, attach the file to an AI assistant together with this prompt:",
+        "file": {
+            "title": "Discord message history",
+            "server": "Server",
+            "channel": "Channel",
+            "period": "Period",
+            "period_value": "last {days} days, {start} to {end} ({timezone})",
+            "messages": "Messages",
+            "exported_by": "Exported by",
+            "truncated": "Only the newest {max} messages of the period are included.",
+            "bot": "bot",
+            "edited": "edited",
+            "reply_to": "reply to {author}",
+            "attachment": "attachment",
+            "embed": "embed",
+            "forwarded": "forwarded",
+            "sticker": "sticker",
+            "poll": "poll"
+        }
+    },
     "run_job": {
         "every": "every {interval}",
         "scheduled": "scheduled",
@@ -456,6 +487,10 @@
             "inactive_players": {
                 "name": "/inactive_players",
                 "desc": "List players who have been inactive for more than 3 days. Results are paginated."
+            },
+            "channel_history": {
+                "name": "/channel_history",
+                "desc": "Sends you a private message with a file holding a channel's messages from the last 3, 5 or 7 days (`period`: 3d/5d/7d), plus a ready-made prompt for summarizing it with another AI assistant. The `channel` list shows only the channels and active threads you can read; the id of a channel you can't read gets a \"not found\" reply. Keeps the newest 10,000 messages. If your DMs are closed, the file comes in the reply, visible only to you. One export at a time per member."
             },
             "mu_stray": {
                 "name": "/mu_stray",

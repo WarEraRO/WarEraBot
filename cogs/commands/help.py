@@ -23,6 +23,7 @@ _COMMAND_IDS: List[str] = [
     "country_strays",
     "discorless",
     "inactive_players",
+    "channel_history",
     "mu_stray",
     "subscriptions",
     "subscriptions_loot",
