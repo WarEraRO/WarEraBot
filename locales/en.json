@@ -390,6 +390,15 @@
         "failed": "Job `{job}` failed after {seconds}s: `{error}`",
         "finished": "Job `{job}` finished in {seconds}s."
     },
+    "toggle_event": {
+        "on": "on",
+        "off": "off",
+        "unknown": "Unknown event `{event}`. Available events: {available}",
+        "failed": "Event `{event}` could not be changed: `{error}`",
+        "changed": "Event `{event}` is now **{state}**. It stays {state} after a restart.",
+        "unchanged": "Event `{event}` was already **{state}**. It stays {state} after a restart.",
+        "not_saved": "Event `{event}` is **{state}**, but the choice could not be saved: it applies only until the next restart."
+    },
     "help": {
         "commands_title": "Bot Commands",
         "commands_description": "Use the slash commands below. Autocomplete is available where applicable.\nTip: `/help topic:` opens a single command or job.",
@@ -430,7 +439,7 @@
             },
             "priority": {
                 "name": "/priority list | /priority refresh | /priority add link description | /priority set entry_number description | /priority move entry_number_a entry_number_b | /priority remove entry_number",
-                "desc": "Manage battle order priorities from the battle order monitor cache. `list` shows active priorities with descriptions; government-only actions can refresh Romania order checks, add an active battle manually, set order descriptions, swap priorities, or remove a priority so it is not auto-added again unless manually added."
+                "desc": "Manage battle order priorities from the battle order monitor cache. `list` shows active priorities with descriptions; government-only actions can refresh Romania order checks, add an active battle manually, set order descriptions (notes, up to 95 characters), swap priorities, or remove a priority so it is not auto-added again unless manually added. Every change also shows on the battle board in the battle-orders channel."
             },
             "fightstatus": {
                 "name": "/fightstatus [military_unit]",
@@ -467,6 +476,10 @@
             "subscriptions_loot": {
                 "name": "/subscribe loot | /unsubscribe loot",
                 "desc": "Get a DM in the last ~10 minutes of each round of a battle you hit, with the round's and the battle's loot pools as `/loot_targets` shows them: your rank, damage and item, what the next rank and a better rarity need, and who below could take your rarity. It also estimates the damage your current gear, battle bonus, health and hunger can still deal, and the best item that damage reaches. Only battles where you hold an item or could reach one are sent. You get nothing while you are on an economy build or have no skill points, or cannot fight (health under 10 and no hunger left, or in debuff). Your Discord account must be linked to your WarEra player, and you must accept DMs from this server's members. Leaving the server removes your subscription. Replies are only visible to you."
+            },
+            "subscriptions_loot_deals": {
+                "name": "/subscribe loot_deals | /unsubscribe loot_deals",
+                "desc": "Get a DM when an active battle's round or battle loot pool has a red (mythic) item going for under 3M damage, or a gold (legendary) item for under 1M, in the last 10 minutes of the round (when it can end within 10 minutes if the leading side wins every tick). The price is the damage of the last rank holding that rarity: pass it and you take the item, if nobody else moves. Each pool and rarity is sent once per round (or battle), and all new deals of one check come in one DM. The pool is a live snapshot: damage keeps growing until the round ends, so the price can still rise. Tournament battles are skipped. You get nothing while you are on an economy build or have no skill points, or cannot fight (health under 10 and no hunger left, or in debuff); deals still open are sent once you can. Your Discord account must be linked to your WarEra player, and you must accept DMs from this server's members. Leaving the server removes your subscription. Replies are only visible to you."
             },
             "pills": {
                 "name": "/pills military_unit",
@@ -527,6 +540,10 @@
             "run_job": {
                 "name": "/run_job job_name",
                 "desc": "Developers only; commanders can run only skill_roles and military_unit_roles, government members only fight_ready. Force a background job to run once now, without waiting for or changing its loop timer. Refused while the job is already running; a scheduled run due during a forced run is skipped. The job field supports autocomplete."
+            },
+            "toggle_event": {
+                "name": "/toggle_event event enabled",
+                "desc": "Developer-only. Turn one of the bot's events (such as newbie_welcome or empty_tag) off or back on, right away. Only events can be turned off, not jobs or commands. The choice is saved, so the event stays off after a restart. The event field supports autocomplete and shows whether each event is on or off."
             },
             "setlang": {
                 "name": "/setlang language",
@@ -610,13 +627,17 @@
                 "name": "loot_alerts — every 2 minutes",
                 "desc": "Runs only while someone is subscribed with /subscribe loot. When an active battle's round can end within 10 minutes (if the leading side wins every tick), DMs each subscriber who hit that battle its round and battle loot pools and the damage they can still deal, when they hold a pool item or could reach one. Subscribers on an economy build, with health under 10 and no hunger left, or in debuff get nothing. Each subscriber is checked once per round; rounds already ending when the bot starts are skipped. Subscribers who left the server are unsubscribed."
             },
+            "loot_deals": {
+                "name": "loot_deals — every 2 minutes",
+                "desc": "Runs only while someone is subscribed with /subscribe loot_deals. Reads the round and battle loot pools of every active battle (tournaments skipped) whose round can end within 10 minutes (if the leading side wins every tick), and DMs the subscribers on a fight build who can fight each pool where a red item goes for under 3M damage or a gold one for under 1M, once per pool and rarity. Deals already open when the bot starts are not sent. Subscribers who left the server are unsubscribed."
+            },
             "monitor_nap": {
                 "name": "monitor_nap - every 1 hour",
                 "desc": "Checks active battle country orders and MU-order nationalities against configured NAPs, then reports new violations to the reports channel."
             },
             "battle_order_monitor": {
                 "name": "battle-order_monitor - every 5 minutes",
-                "desc": "Checks active battles for Romania country orders, adds new matches to the battle order priority cache, posts alerts in the battle-orders channel, and removes priorities for battles that ended."
+                "desc": "Keeps the battle board in the battle-orders channel: Romania's battles with an active country order, in priority order, with the rounds score, notes and recent priority changes. A new order posts the board again; other changes edit it. Government members pick a battle in the menu and use Top, Up, Down, Bottom, Deselect, Note, Skip (strike it through as dropped and move it to the bottom, where it can't be moved; press again to restore it in place) and Refresh. Battles that ended leave the board."
             },
             "reddit_monitor": {
                 "name": "reddit_monitor - every 5 minutes",
@@ -657,6 +678,14 @@
             "newbie_welcome": {
                 "name": "newbie_welcome - when the Newbie role is given",
                 "desc": "When a member receives the Newbie role, mentions them in the newbie chat (chats.ro_newbie) with a welcome message: a link to the beginner guide, first steps, up to 5 configured military units with free spots (read live, \"fight\" MUs excluded), promotion to Citizen and an invitation to ask questions in the chat. Posts nothing on a restart or for members who already had the role."
+            },
+            "empty_tag": {
+                "name": "empty_tag - when a player posts only tags",
+                "desc": "When a player's message in any channel holds only tags (members, roles, @everyone or @here; spaces, punctuation and emoji don't count as text), replies to it with a short hint that a tag alone rarely gets an answer and a few words about the topic help. Waits 60 seconds first and posts nothing if the author meanwhile sends another message in the same channel, adds text to the message or deletes it. Ignores bots, webhooks, replies and messages with attachments, stickers or a poll. The reply pings only the author."
+            },
+            "contract_requests": {
+                "name": "contract_requests — every 5 minutes",
+                "desc": "Keeps the contract request board in the contract requests thread (channels.contract_requests): Romania's active battles, each with its rate cap and its queue of requests (unit, damage, price per 1M and per 1k, total, pro, status, who asked). Commanders of the units in the config ask for a contract (battle, damage, price) or for its cancellation; the government (roles.government and roles.cabinets.mod) is tagged in the government mod cabinet channel and approves, changes the price or refuses, and sets the rate caps. Requesters get a DM with each decision and accept or decline a changed price. Approving creates nothing in the game: the government opens the auction by hand. The board is posted again every hour so it stays at the bottom, and edited when a request changes. Requests close when their battle ends. Nothing is stored in the database: after a restart the requests and caps are read back from the bot's messages."
             }
         }
     },
@@ -747,13 +776,56 @@
         "only_country_tournaments": "Only country tournament battles can be added as priorities.",
         "already_listed": "That battle is already in the priority list.",
         "priority_added": "Priority added.",
-        "manual_added": "A new priority was added: {title} in [{region}]({link})",
-        "battle_link": "Battle Link: {link}",
+        "skipped_cannot_move": "A skipped battle can't be moved. Restore it with Skip on the battle board first.",
         "unknown_region": "Unknown region",
         "tournament": "Tournament",
-        "tournament_order": "{country} put an order in the [tournament]({link}) against {opponents}",
-        "order_placed": "{country} placed an order for the {side} {side_country} against {opponent_side} {opponent_country} in [{region}]({link})",
         "tournament_title": "Tournament: {side} {side_team} - {opponent_team} {opponent_side}"
+    },
+    "battle_board": {
+        "title": "⚔️ Romania — Battle Board",
+        "empty": "Romania has no active battle orders right now.",
+        "more": "…+{count} more (see the menu)",
+        "open": "open",
+        "changes_title": "Recent priority changes",
+        "last_update": "Last manual update by {member} · {date} ({relative})",
+        "footer": "Priority set by the Romanian Government · ⏫ top  🔼 up  🔽 down  ⏬ bottom  ✖️ deselect  📝 note  🚫 skip",
+        "placeholder": "Select a battle to reprioritize…",
+        "no_battles_option": "No battles",
+        "button": {
+            "top": "Top",
+            "up": "Up",
+            "down": "Down",
+            "bottom": "Bottom",
+            "deselect": "Deselect",
+            "note": "Note",
+            "skip": "Skip",
+            "refresh": "Refresh"
+        },
+        "note_modal": {
+            "title": "Battle note",
+            "label": "Note (leave empty to remove it)",
+            "placeholder": "e.g. hit only after 20:00, wait for the MU order"
+        },
+        "change": {
+            "move": "Prio {old} → {new} on {battle}",
+            "swap": "Prio {first} ⇄ {second}",
+            "skip": "Skipped {battle}",
+            "unskip": "Restored {battle}",
+            "note_set": "Note on {battle}",
+            "note_removed": "Note removed on {battle}",
+            "added": "Added by hand: {battle}",
+            "removed": "Removed {battle}"
+        },
+        "reply": {
+            "not_government": "Only government members can change the priorities.",
+            "not_ready": "The battle board is still loading. Try again in a few minutes.",
+            "outdated": "This board is outdated. Use the newest one in the channel.",
+            "select_first": "Select a battle in the menu first.",
+            "gone": "That battle is no longer on the board.",
+            "already_top": "{battle} is already at the top.",
+            "already_bottom": "{battle} is already at the bottom.",
+            "skipped_locked": "{battle} is skipped and can't be moved. Press Skip again to restore it first."
+        }
     },
     "mu_stray": {
         "title": "Military Unit Strays",
@@ -1273,6 +1345,10 @@
         "loot_already_subscribed": "You are already subscribed to loot alerts.",
         "loot_not_subscribed": "You are not subscribed to loot alerts.",
         "loot_unsubscribed": "You will no longer get loot alerts.",
+        "loot_deals_subscribed": "You will get a DM when a battle's round or battle loot pool has a red item going for under {red} damage or a gold item for under {gold}, in the last 10 minutes of the round. Each pool and rarity is sent once. You get none while you are on an economy build or cannot fight (health under 10 and no hunger left, or in debuff). Accept DMs from this server's members to receive them. Use `/unsubscribe loot_deals` to stop.",
+        "loot_deals_already_subscribed": "You are already subscribed to loot deals.",
+        "loot_deals_not_subscribed": "You are not subscribed to loot deals.",
+        "loot_deals_unsubscribed": "You will no longer get loot deals.",
         "regen_subscribed": {
             "one": "About {count} minute before each hourly regen, you will get a DM when the regen would push your health or hunger over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so you can spend it first. Each bar is reported once until it stops overflowing. You are only warned while your Pill buff lasts past the regen (not in debuff or without a buff). Only fight builds get these DMs. Accept DMs from this server's members to receive them. Use `/unsubscribe regen` to stop.",
             "other": "About {count} minutes before each hourly regen, you will get a DM when the regen would push your health or hunger over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so you can spend it first. Each bar is reported once until it stops overflowing. You are only warned while your Pill buff lasts past the regen (not in debuff or without a buff). Only fight builds get these DMs. Accept DMs from this server's members to receive them. Use `/unsubscribe regen` to stop."
@@ -1306,6 +1382,12 @@
         "reach_upper_bound": "🎯 Within your estimated damage: {item} at #{rank}, at most +{damage}",
         "no_reach": "🎯 No better rarity within your estimated damage",
         "footer": "Live pool snapshot: ranks move and a contested round lasts longer · the bonus counts patriotic, orders and MU HQ only (alliance, pacts, enemy, buildings and maluses are not visible) · food counted as the best food · /unsubscribe loot to stop"
+    },
+    "loot_deals": {
+        "title": "💎 Cheap red and gold loot",
+        "description": "Pool items going for less damage than the limits (🔴 under {red}, 🟠 under {gold}). Deal the damage shown to pass the rank shown and take the item, if nobody else moves.",
+        "line": "{battle} · {pool}\n{item} at #{rank}: **{damage}** damage · round can end in {eta} at the earliest",
+        "footer": "Live pool snapshot: damage keeps growing until the round ends, and a contested round lasts longer · /unsubscribe loot_deals to stop"
     },
     "mu_contracts": {
         "title": "{country} · Mercenary Auction",
@@ -1613,5 +1695,157 @@
         "reply_full": "**{player}** already has {max} members: {members}.",
         "reply_expired": "This list is no longer current; use the newest one.",
         "reply_not_ready": "The list is being refreshed; try again in a minute."
+    },
+    "empty_tag": {
+        "reply": "👋 A tag alone rarely gets an answer. Add a few words about what you want to discuss."
+    },
+    "contract_requests": {
+        "board": {
+            "title": "📜 Contract requests for Romania",
+            "howto": "Commanders of our units line up here for mercenary contracts in Romania's battles. The government (President, Vice President, MoD, MoD cabinet) picks who gets one, and the national treasury pays.\n\n**How it works**\n**1.** Press **📝 Request a contract** and pick the battle (when there are several).\n**2.** Fill in the damage your unit offers (`2M`, `500k`) and your price per 1M damage (`50`). When a battle has a 📏 rate cap, the price starts at the cap and can't go above it.\n**3.** Check the price per 1k, the total and whether your unit can take a pro contract, then confirm: your unit joins that battle's queue, first come first served.\n**4.** The government approves, changes the price (never the damage) or refuses. You get a DM; a new price needs your Accept or Decline.\n**5.** Once approved, the government opens an auction in the game sized for your unit. Units don't outbid each other.\n**6.** **🛑 Cancel contract** asks the government to cancel your unit's request or contract; they confirm it and you get a DM.\n\n-# Your unit comes from your WarEra profile: you must be registered with the bot and the owner or a commander of a unit the bot follows. One request or contract per unit at a time · up to {max_damage} damage per contract · prices from {min} per 1M, in steps of {step}.",
+            "footer": "Posted again every hour · updated",
+            "battles_title": "⚔️ Battles",
+            "no_battles": "Romania has no active battles right now.",
+            "cap": "📏 Rate cap **{cap}**/1M ({per_k}/1k)",
+            "no_cap": "📏 No rate cap",
+            "open_battle": "open battle",
+            "queue_empty": "_No requests yet._",
+            "queue_line": "`{n}.` **{unit}** · {damage} · {price}/1M ({per_k}/1k) · 💰 {budget} · {status}",
+            "pro_tag": " · 🎖️ pro",
+            "cancel_tag": " · 🛑 cancel asked",
+            "requested_by": " · 👤 requested by {player}",
+            "status_pending": "⏳ waiting",
+            "status_offered": "💬 offered {price}/1M",
+            "status_approved": "✅ approved",
+            "status_auction": "🟢 contract won in the game",
+            "more": "… and {count} more",
+            "more_battles": "… and {count} more battles not shown"
+        },
+        "button": {
+            "request": "Request a contract",
+            "cancel": "Cancel contract",
+            "cap": "Set rate cap",
+            "approve": "Approve",
+            "adjust": "Change price",
+            "refuse": "Refuse",
+            "cancel_ok": "Confirm cancel",
+            "cancel_no": "Keep contract",
+            "accept": "Accept",
+            "decline": "Decline",
+            "confirm": "Confirm",
+            "discard": "Discard",
+            "cancel_confirm": "Ask to cancel",
+            "keep": "Never mind"
+        },
+        "modal": {
+            "title": "Request a contract",
+            "battle": "Battle",
+            "damage": "Damage your unit offers",
+            "damage_hint": "e.g. 2M or 500k",
+            "damage_desc": "At most {max} per contract",
+            "price": "Price per 1M damage",
+            "price_hint": "e.g. 50",
+            "price_cap": "Rate cap: {cap} per 1M; you can't go above it",
+            "price_caps": "Each battle's rate cap is shown on the board",
+            "price_no_cap": "No rate cap; prices go in steps of {step} per 1M",
+            "adjust_title": "Change the price",
+            "adjust_price": "New price per 1M damage",
+            "adjust_desc": "The damage stays as asked; the unit accepts or declines the new price",
+            "cap_title": "Set a rate cap",
+            "cap_all": "All battles (default cap)",
+            "cap_price": "Highest price per 1M damage",
+            "cap_desc": "Leave empty to remove the cap"
+        },
+        "embed": {
+            "unit": "Unit",
+            "battle": "Battle",
+            "damage": "Damage",
+            "price": "Price",
+            "price_value": "**{price}**/1M · {per_k}/1k",
+            "price_changed": "~~{old}~~ → **{new}**/1M · {per_k}/1k",
+            "budget": "Total budget",
+            "pro": "Pro contract",
+            "pro_yes": "🎖️ Eligible (reputation {rep})",
+            "pro_no": "Not eligible (reputation {rep}, needs {min})",
+            "pro_unknown": "Unknown reputation",
+            "requester": "Requested by",
+            "status": "Status"
+        },
+        "title": {
+            "confirm": "📝 Check your request",
+            "gov_request": "📝 Contract request",
+            "gov_cancel": "🛑 Cancellation request",
+            "gov_accepted": "✅ The unit accepted the new price",
+            "gov_declined": "❌ The unit declined the new price",
+            "cancel_confirm": "🛑 Ask the government to cancel this?",
+            "dm_approved": "✅ Contract request approved",
+            "dm_refused": "❌ Contract request refused",
+            "dm_offer": "💬 The government offers a new price",
+            "dm_closed": "⌛ Contract request closed",
+            "dm_cancel_ok": "🛑 Cancellation confirmed",
+            "dm_cancel_no": "↩️ Cancellation refused"
+        },
+        "note": {
+            "confirm": "Confirm to join the battle's queue. To change something, discard and press **Request a contract** again.",
+            "cancel_confirm": "The government gets your request and has to confirm it.",
+            "gov_cancel": "If the auction is already open or won in the game, cancel it there too (the country pays a {penalty}% penalty).",
+            "dm_approved": "The government will open an auction in the game sized for your unit. Bid on it; units don't outbid each other.",
+            "dm_refused": "The government refused this request. You can send a new one from the board.",
+            "dm_offer": "The damage stays as you asked. Accept or decline the new price below (also possible under **Request a contract** on the board).",
+            "dm_closed": "The battle ended before the request was settled.",
+            "dm_cancel_ok": "The government confirmed the cancellation. Your unit can request a new contract.",
+            "dm_cancel_no": "The government kept the contract; it stays as it was."
+        },
+        "status": {
+            "pending": "⏳ Waiting for the government",
+            "offered": "💬 New price offered by {by}; waiting for the unit",
+            "approved": "✅ Approved by {by}; open the auction in the game",
+            "accepted": "✅ The unit accepted the new price; open the auction in the game",
+            "refused": "❌ Refused by {by}",
+            "declined": "❌ The unit declined the new price",
+            "cancelled": "🛑 Cancelled, confirmed by {by}",
+            "closed": "⌛ Closed: the battle ended",
+            "cancel_asked": "🛑 Cancellation asked by {member}",
+            "cancel_kept": "↩️ Contract kept by {by}"
+        },
+        "reply": {
+            "not_ready": "The contract board is loading; try again in a minute.",
+            "not_government": "Only the President, Vice President, MoD and the MoD cabinet can do this.",
+            "not_commander": "Only MU commanders can use the contract board.",
+            "offer_pending": "The government offered a new price for your request. Accept or decline it first:",
+            "no_battles": "Romania has no active battles right now.",
+            "not_registered": "You aren't registered with the bot (your Discord account isn't linked to a WarEra player). Ask a moderator.",
+            "api_error": "WarEra could not be read right now; try again in a minute.",
+            "no_unit": "Your WarEra profile has no military unit.",
+            "unit_not_configured": "Your unit **{unit}** isn't one of the units the bot follows.",
+            "not_unit_commander": "You aren't the owner or a commander of **{unit}** in the game.",
+            "unit_busy": "**{unit}** already has a request or contract ({status}, {battle}). Cancel it first.",
+            "unit_contracted": "**{unit}** already has a contract from Romania in the game.",
+            "battle_gone": "That battle is no longer active.",
+            "damage_invalid": "Write the damage as a number such as `2M`, `500k` or `1500000`.",
+            "damage_max": "A contract can't ask for more than {max} damage.",
+            "price_invalid": "Write the price per 1M damage as a number, such as `50`.",
+            "price_min": "The price must be at least {min} per 1M damage.",
+            "price_step": "The price must be a multiple of {step} per 1M (the game prices contracts in steps of {step_k} per 1k).",
+            "price_cap": "This battle's rate cap is {cap} per 1M; the price can't be above it.",
+            "discarded": "Discarded. Press **Request a contract** to start again.",
+            "gov_post_failed": "Nothing was sent: the government channel could not be reached. Try again later or tell a government member.",
+            "cap_not_saved": "⚠️ The board could not be updated, so this cap is not shown and would be lost on a bot restart. Try again in a minute.",
+            "queued": "✅ Your unit joined the queue for {battle}. The government was told; you'll get a DM with their answer.",
+            "no_contract": "**{unit}** has no request or contract with Romania to cancel.",
+            "cancel_already": "The government was already asked to cancel this.",
+            "cancel_dropped": "Nothing was sent.",
+            "cancel_sent": "✅ The government was asked to cancel **{unit}**'s contract. You'll get a DM with their answer.",
+            "cap_removed": "Rate cap removed for {battle}.",
+            "cap_set": "Rate cap for {battle}: {cap}/1M ({per_k}/1k).",
+            "already_handled": "This was already handled.",
+            "done": "Done; {member} got a DM.",
+            "done_dm_failed": "Done, but {member} could not get a DM.",
+            "offer_sent": "New price sent to {member}.",
+            "offer_dm_failed": "New price saved, but {member} could not get a DM; they can answer from the board (Request a contract).",
+            "not_yours": "This isn't your request.",
+            "accepted": "✅ You accepted {price}/1M. The government will open the auction.",
+            "declined": "You declined {price}/1M; the request is closed."
+        }
     }
 }

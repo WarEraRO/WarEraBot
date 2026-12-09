@@ -6,6 +6,7 @@ from utils.api import warera
 from utils import db
 from datetime import datetime, timezone
 from utils.i18n import CommandTranslator, get_translator
+from utils.events import EVENT_EXTENSIONS, event_name
 
 intents = discord.Intents.default()
 intents.members = True
@@ -48,7 +49,7 @@ class WarEraBot(commands.Bot):
             await warera.close()
 
     async def setup_hook(self):
-        """Create the database schema, load every task, command and event cog, then sync the slash commands (with Romanian translations)."""
+        """Create the database schema, load every task and command cog and the event cogs not turned off with /toggle_event, then sync the slash commands (with Romanian translations)."""
         # create the tables up front: the startup embed reads guild_settings even when
         # no cog that calls init_db() is loaded
         try:
@@ -72,6 +73,7 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.tasks.battle-order_monitor")
         await self.load_extension("cogs.tasks.military_unit_contract_monitor")
         await self.load_extension("cogs.tasks.loot_alerts")
+        await self.load_extension("cogs.tasks.loot_deals")
         await self.load_extension("cogs.tasks.bounty_alerts")
         await self.load_extension("cogs.tasks.military_unit_weekly_report")
         await self.load_extension("cogs.tasks.military_unit_daily_report")
@@ -82,6 +84,7 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.tasks.war_priority")
         await self.load_extension("cogs.tasks.mu_help_request")
         await self.load_extension("cogs.tasks.welcome_gifts")
+        await self.load_extension("cogs.tasks.contract_requests")
 
         await self.load_extension("cogs.commands.fight_status")
         await self.load_extension("cogs.commands.diplomacy")
@@ -114,7 +117,19 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.commands.contests")
         await self.load_extension("cogs.commands.mu_challenge")
 
-        await self.load_extension("cogs.events.newbie_welcome")
+        await self.load_extension("cogs.commands.toggle_event")
+
+        # events a developer turned off with /toggle_event stay off after a restart
+        try:
+            disabled_events = set(await asyncio.to_thread(db.get_disabled_events, config["guild"]))
+        except Exception as e:
+            print(f"Could not read the disabled events, loading them all: {e}")
+            disabled_events = set()
+        for extension in EVENT_EXTENSIONS:
+            if event_name(extension) in disabled_events:
+                print(f"Event {event_name(extension)} is turned off; not loaded")
+                continue
+            await self.load_extension(extension)
 
         guild = discord.Object(id=config["guild"])
 

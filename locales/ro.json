@@ -393,6 +393,15 @@
         "failed": "Sarcina `{job}` a eșuat după {seconds}s: `{error}`",
         "finished": "Sarcina `{job}` s-a terminat în {seconds}s."
     },
+    "toggle_event": {
+        "on": "pornit",
+        "off": "oprit",
+        "unknown": "Eveniment necunoscut: `{event}`. Evenimente disponibile: {available}",
+        "failed": "Evenimentul `{event}` nu a putut fi schimbat: `{error}`",
+        "changed": "Evenimentul `{event}` este acum **{state}**. Rămâne {state} și după un restart.",
+        "unchanged": "Evenimentul `{event}` era deja **{state}**. Rămâne {state} și după un restart.",
+        "not_saved": "Evenimentul `{event}` este **{state}**, dar alegerea nu a putut fi salvată: se aplică doar până la următorul restart."
+    },
     "help": {
         "commands_title": "Comenzile botului",
         "commands_description": "Folosește comenzile slash de mai jos. Sugestiile automate sunt disponibile acolo unde se aplică.\nSfat: `/help topic:` deschide o singură comandă sau sarcină.",
@@ -433,7 +442,7 @@
             },
             "priority": {
                 "name": "/priority list | /priority refresh | /priority add link description | /priority set entry_number description | /priority move entry_number_a entry_number_b | /priority remove entry_number",
-                "desc": "Gestionează prioritățile ordinelor de luptă din memoria monitorului de ordine. `list` arată prioritățile active cu descrieri; acțiunile rezervate guvernului pot reîmprospăta verificarea ordinelor României, adăuga manual o bătălie activă, seta descrieri, inversa priorități sau elimina o prioritate ca să nu mai fie adăugată automat decât manual."
+                "desc": "Gestionează prioritățile ordinelor de luptă din memoria monitorului de ordine. `list` arată prioritățile active cu descrieri; acțiunile rezervate guvernului pot reîmprospăta verificarea ordinelor României, adăuga manual o bătălie activă, seta descrieri (note, cel mult 95 de caractere), inversa priorități sau elimina o prioritate ca să nu mai fie adăugată automat decât manual. Orice schimbare apare și pe panoul bătăliilor din canalul battle-orders."
             },
             "fightstatus": {
                 "name": "/fightstatus [military_unit]",
@@ -470,6 +479,10 @@
             "subscriptions_loot": {
                 "name": "/subscribe loot | /unsubscribe loot",
                 "desc": "Primești un DM în ultimele ~10 minute ale fiecărei runde dintr-o bătălie în care ai lovit, cu pool-urile de loot ale rundei și ale bătăliei, ca în `/loot_targets`: locul, damage-ul și itemul tău, cât îți trebuie pentru locul următor și pentru o raritate mai bună și cine de sub tine îți poate lua raritatea. Estimează și damage-ul pe care îl mai poți da cu echipamentul, bonusul de bătălie, viața și foamea de acum, și cel mai bun item pe care îl atinge. Se trimit doar bătăliile în care ai un item sau poți ajunge la unul. Nu primești nimic cât ai build de economie sau nu ai puncte de skill, ori nu poți lupta (viață sub 10 și fără foame, sau în debuff). Contul tău de Discord trebuie să fie legat de jucătorul tău WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
+            },
+            "subscriptions_loot_deals": {
+                "name": "/subscribe loot_deals | /unsubscribe loot_deals",
+                "desc": "Primești un DM când pool-ul de loot al rundei sau al bătăliei, într-o bătălie activă, are un item roșu (mitic) care se ia cu sub 3M damage sau unul auriu (legendar) cu sub 1M, în ultimele 10 minute ale rundei (când se poate încheia în 10 minute dacă tabăra din față câștigă fiecare tick). Prețul e damage-ul ultimului loc care are acea raritate: îl depășești și iei itemul, dacă ceilalți nu se mișcă. Fiecare pool și raritate se trimit o singură dată pe rundă (sau pe bătălie), iar toate ofertele noi de la o verificare vin într-un singur DM. Pool-ul e o imagine live: damage-ul crește până la finalul rundei, deci prețul poate urca. Bătăliile din turnee sunt sărite. Nu primești nimic cât ai build de economie sau nu ai puncte de skill, ori nu poți lupta (viață sub 10 și fără foame, sau în debuff); ofertele încă deschise îți sunt trimise când poți. Contul tău de Discord trebuie să fie legat de jucătorul tău WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
             },
             "pills": {
                 "name": "/pills military_unit",
@@ -530,6 +543,10 @@
             "run_job": {
                 "name": "/run_job job_name",
                 "desc": "Doar pentru dezvoltatori; comandanții pot rula doar skill_roles și military_unit_roles, membrii Guvernului doar fight_ready. Rulează acum o sarcină de fundal, o singură dată, fără să-i schimbe programul. E refuzată dacă sarcina rulează deja; o rulare programată care cade în timpul unei rulări forțate este sărită. Câmpul are sugestii."
+            },
+            "toggle_event": {
+                "name": "/toggle_event event enabled",
+                "desc": "Doar pentru dezvoltatori. Oprește sau repornește imediat unul dintre evenimentele botului (de exemplu newbie_welcome sau empty_tag). Se pot opri doar evenimente, nu sarcini sau comenzi. Alegerea este salvată, așa că evenimentul rămâne oprit și după un restart. Câmpul de eveniment are sugestii și arată dacă fiecare eveniment e pornit sau oprit."
             },
             "setlang": {
                 "name": "/setlang language",
@@ -613,13 +630,17 @@
                 "name": "loot_alerts — la fiecare 2 minute",
                 "desc": "Rulează doar cât există abonați cu /subscribe loot. Când runda unei bătălii active se poate încheia în 10 minute (dacă tabăra din față câștigă fiecare tick), trimite în DM fiecărui abonat care a lovit în acea bătălie pool-urile de loot ale rundei și ale bătăliei și damage-ul pe care îl mai poate da, când are un item din pool sau poate ajunge la unul. Abonații cu build de economie, cu viață sub 10 și fără foame, sau în debuff nu primesc nimic. Fiecare abonat e verificat o dată pe rundă; rundele care se încheie deja când pornește botul sunt sărite. Abonații care au părăsit serverul sunt dezabonați."
             },
+            "loot_deals": {
+                "name": "loot_deals — la fiecare 2 minute",
+                "desc": "Rulează doar cât există abonați cu /subscribe loot_deals. Citește pool-urile de loot ale rundei și ale bătăliei din fiecare bătălie activă (fără turnee) a cărei rundă se poate încheia în 10 minute (dacă tabăra din față câștigă fiecare tick) și trimite în DM abonaților cu build de luptă care pot lupta fiecare pool în care un item roșu se ia cu sub 3M damage sau unul auriu cu sub 1M, o singură dată pe pool și raritate. Ofertele deja deschise când pornește botul nu se trimit. Abonații care au părăsit serverul sunt dezabonați."
+            },
             "monitor_nap": {
                 "name": "monitor_nap - la fiecare oră",
                 "desc": "Verifică ordinele de țară din bătăliile active și naționalitatea ordinelor de MU față de NAP-urile configurate, apoi raportează încălcările noi în canalul de rapoarte."
             },
             "battle_order_monitor": {
                 "name": "battle-order_monitor - la fiecare 5 minute",
-                "desc": "Caută în bătăliile active ordinele de țară ale României, adaugă potrivirile noi în lista de priorități, postează alerte în canalul battle-orders și elimină prioritățile bătăliilor încheiate."
+                "desc": "Ține la zi panoul bătăliilor din canalul battle-orders: bătăliile cu ordin de țară activ al României, în ordinea priorității, cu scorul rundelor, notele și schimbările recente de prioritate. Un ordin nou repostează panoul; celelalte schimbări îl editează. Membrii guvernului aleg o bătălie din meniu și folosesc Prima, Sus, Jos, Ultima, Deselectează, Notă, Renunță (o taie ca abandonată și o mută pe ultimul loc, de unde nu mai poate fi mutată; încă o apăsare o reia pe loc) și Reîmprospătează. Bătăliile încheiate dispar de pe panou."
             },
             "reddit_monitor": {
                 "name": "reddit_monitor - la fiecare 5 minute",
@@ -660,6 +681,14 @@
             "newbie_welcome": {
                 "name": "newbie_welcome - la primirea rolului Newbie",
                 "desc": "Când un membru primește rolul Newbie, îl menționează în chatul pentru începători (chats.ro_newbie) cu un mesaj de bun venit: linkul către ghidul pentru începători, primii pași, până la 5 unități militare configurate cu locuri libere (citite live, fără MU-urile \"fight\"), promovarea la Citizen și o invitație de a pune întrebări în chat. Nu postează nimic la repornire sau pentru membrii care aveau deja rolul."
+            },
+            "empty_tag": {
+                "name": "empty_tag - când un jucător postează doar taguri",
+                "desc": "Când mesajul unui jucător, în orice canal, conține doar taguri (membri, roluri, @everyone sau @here; spațiile, punctuația și emoji-urile nu contează ca text), îi răspunde cu un scurt mesaj că un tag singur primește rar răspuns și că două-trei cuvinte despre subiect ajută. Așteaptă mai întâi 60 de secunde și nu postează nimic dacă autorul trimite între timp alt mesaj în același canal, adaugă text în mesaj sau îl șterge. Ignoră boții, webhook-urile, răspunsurile (reply) și mesajele cu atașamente, stickere sau sondaj. Răspunsul îl menționează doar pe autor."
+            },
+            "contract_requests": {
+                "name": "contract_requests — la fiecare 5 minute",
+                "desc": "Ține la zi panoul cererilor de contracte din threadul pentru cereri (channels.contract_requests): bătăliile active ale României, fiecare cu plafonul de preț și coada de cereri (unitate, damage, preț pe 1M și pe 1k, total, pro, stare, cine a cerut). Comandanții unităților din config cer un contract (bătălie, damage, preț) sau anularea lui; guvernul (roles.government și roles.cabinets.mod) e etichetat în canalul cabinetului MApN și aprobă, schimbă prețul sau refuză, și stabilește plafoanele. Cei care cer primesc un mesaj privat la fiecare decizie și acceptă sau refuză un preț schimbat. Aprobarea nu creează nimic în joc: guvernul deschide licitația manual. Panoul e repostat în fiecare oră ca să rămână ultimul mesaj și e editat când se schimbă o cerere. Cererile se închid când se termină bătălia. Nu se salvează nimic în baza de date: după o repornire, cererile și plafoanele sunt citite înapoi din mesajele botului."
             }
         }
     },
@@ -750,13 +779,56 @@
         "only_country_tournaments": "Doar bătăliile din turneele de țări pot fi adăugate ca priorități.",
         "already_listed": "Bătălia este deja în lista de priorități.",
         "priority_added": "Prioritate adăugată.",
-        "manual_added": "A fost adăugată o prioritate nouă: {title} în [{region}]({link})",
-        "battle_link": "Link bătălie: {link}",
+        "skipped_cannot_move": "O bătălie abandonată nu poate fi mutată. Reia-o mai întâi cu Renunță din panoul bătăliilor.",
         "unknown_region": "Regiune necunoscută",
         "tournament": "Turneu",
-        "tournament_order": "{country} a dat un ordin în [turneu]({link}), contra {opponents}",
-        "order_placed": "{country} a dat un ordin: {side} {side_country} contra {opponent_side} {opponent_country}, în [{region}]({link})",
         "tournament_title": "Turneu: {side} {side_team} - {opponent_team} {opponent_side}"
+    },
+    "battle_board": {
+        "title": "⚔️ România — Panoul bătăliilor",
+        "empty": "România nu are acum ordine de luptă active.",
+        "more": "…+{count} (vezi meniul)",
+        "open": "deschide",
+        "changes_title": "Schimbări recente de prioritate",
+        "last_update": "Ultima actualizare manuală: {member} · {date} ({relative})",
+        "footer": "Prioritate stabilită de Guvernul României · ⏫ prima  🔼 sus  🔽 jos  ⏬ ultima  ✖️ deselectează  📝 notă  🚫 renunță",
+        "placeholder": "Alege o bătălie pentru a-i schimba prioritatea…",
+        "no_battles_option": "Nicio bătălie",
+        "button": {
+            "top": "Prima",
+            "up": "Sus",
+            "down": "Jos",
+            "bottom": "Ultima",
+            "deselect": "Deselectează",
+            "note": "Notă",
+            "skip": "Renunță",
+            "refresh": "Reîmprospătează"
+        },
+        "note_modal": {
+            "title": "Notă pentru bătălie",
+            "label": "Notă (lasă gol pentru a o șterge)",
+            "placeholder": "ex.: loviți doar după ora 20:00, așteptați ordinul UM"
+        },
+        "change": {
+            "move": "Prioritate {old} → {new}: {battle}",
+            "swap": "Prioritate {first} ⇄ {second}",
+            "skip": "Renunțat la: {battle}",
+            "unskip": "Reluată: {battle}",
+            "note_set": "Notă: {battle}",
+            "note_removed": "Notă ștearsă: {battle}",
+            "added": "Adăugată manual: {battle}",
+            "removed": "Eliminată: {battle}"
+        },
+        "reply": {
+            "not_government": "Doar membrii guvernului pot schimba prioritățile.",
+            "not_ready": "Panoul bătăliilor încă se încarcă. Încearcă din nou în câteva minute.",
+            "outdated": "Acest panou nu mai e actual. Folosește-l pe cel mai nou din canal.",
+            "select_first": "Alege mai întâi o bătălie din meniu.",
+            "gone": "Bătălia nu mai este pe panou.",
+            "already_top": "{battle} este deja pe primul loc.",
+            "already_bottom": "{battle} este deja pe ultimul loc.",
+            "skipped_locked": "Bătălia {battle} este abandonată și nu poate fi mutată. Apasă din nou Renunță ca s-o reiei."
+        }
     },
     "mu_stray": {
         "title": "Rătăciți din unitățile militare",
@@ -1284,6 +1356,10 @@
         "loot_already_subscribed": "Ești deja abonat la alertele de loot.",
         "loot_not_subscribed": "Nu ești abonat la alertele de loot.",
         "loot_unsubscribed": "Nu mai primești alerte de loot.",
+        "loot_deals_subscribed": "Vei primi un DM când pool-ul de loot al unei runde sau al unei bătălii are un item roșu care se ia cu sub {red} damage sau unul auriu cu sub {gold}, în ultimele 10 minute ale rundei. Fiecare pool și raritate se trimit o singură dată. Nu primești DM-uri cât ai build de economie sau nu poți lupta (viață sub 10 și fără foame, sau în debuff). Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe loot_deals` ca să te dezabonezi.",
+        "loot_deals_already_subscribed": "Abonamentul la ofertele de loot e deja activ.",
+        "loot_deals_not_subscribed": "Nu ai abonament la ofertele de loot.",
+        "loot_deals_unsubscribed": "Nu mai primești oferte de loot.",
         "regen_subscribed": {
             "one": "Cu aproximativ {count} minut înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața sau foamea peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Primești avertismente doar cât timp buff-ul de la pastilă durează după ora fixă (nu în debuff sau fără buff). Doar build-urile de luptă primesc aceste DM-uri. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi.",
             "few": "Cu aproximativ {count} minute înainte de fiecare regenerare de la ora fixă, vei primi un DM când regenerarea ar trece viața sau foamea peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le poți folosi înainte. Fiecare bară e anunțată o singură dată, până nu mai depășește maximul. Primești avertismente doar cât timp buff-ul de la pastilă durează după ora fixă (nu în debuff sau fără buff). Doar build-urile de luptă primesc aceste DM-uri. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe regen` ca să te dezabonezi.",
@@ -1318,6 +1394,12 @@
         "reach_upper_bound": "🎯 În limita damage-ului estimat: {item} la #{rank}, cel mult +{damage}",
         "no_reach": "🎯 Nicio raritate mai bună în limita damage-ului estimat",
         "footer": "Imagine a pool-urilor live: locurile se schimbă, iar o rundă disputată durează mai mult · bonusul include doar patriotic, ordinele și HQ-ul MU (alianța, pactele, inamicul, clădirile și malusurile nu sunt vizibile) · mâncarea e socotită ca cea mai bună · /unsubscribe loot ca să te oprești"
+    },
+    "loot_deals": {
+        "title": "💎 Loot roșu și auriu ieftin",
+        "description": "Iteme din pool care se iau cu mai puțin damage decât limitele (🔴 sub {red}, 🟠 sub {gold}). Dă damage-ul arătat ca să depășești locul arătat și să iei itemul, dacă ceilalți nu se mișcă.",
+        "line": "{battle} · {pool}\n{item} la #{rank}: **{damage}** damage · runda se poate încheia cel mai devreme în {eta}",
+        "footer": "Imagine a pool-urilor live: damage-ul crește până la finalul rundei, iar o rundă disputată durează mai mult · /unsubscribe loot_deals ca să te oprești"
     },
     "mu_contracts": {
         "title": "{country} · Licitație de mercenari",
@@ -1558,6 +1640,10 @@
             "description": "Rulează acum o sarcină de fundal, în afara programului ei (dezvoltatori, comandanți, Guvern).",
             "params": {"job_name": "Sarcina de fundal de rulat"}
         },
+        "toggle_event": {
+            "description": "Oprește sau repornește unul dintre evenimentele botului (doar pentru dezvoltatori).",
+            "params": {"event": "Evenimentul de schimbat", "enabled": "True pornește evenimentul, False îl oprește"}
+        },
         "fightstatus": {
             "description": "Afișează starea de luptă a luptătorilor sau a unei unități militare, paginat.",
             "params": {"military_unit": "Numele unității militare (opțional); altfel se folosesc membrii cu rolul de luptă."}
@@ -1694,6 +1780,9 @@
             "loot": {
                 "description": "Primește DM despre loot-ul tău în ultimele minute ale fiecărei runde în care ai lovit."
             },
+            "loot_deals": {
+                "description": "Primește DM când un pool de loot are un item roșu sub 3M damage sau unul auriu sub 1M."
+            },
             "regen": {
                 "description": "Primește DM înainte de regenerarea orară când ți-ar trece barele peste maxim."
             },
@@ -1708,6 +1797,9 @@
             },
             "loot": {
                 "description": "Nu mai primi DM-uri despre loot-ul tău când se încheie o rundă."
+            },
+            "loot_deals": {
+                "description": "Nu mai primi DM-uri despre itemele roșii și aurii ieftine din pool-urile de loot."
             },
             "regen": {
                 "description": "Nu mai primi DM-uri înainte de regenerarea orară despre barele pline."
@@ -1879,5 +1971,157 @@
         "reply_full": "**{player}** are deja {max} membri: {members}.",
         "reply_expired": "Lista aceasta nu mai e actuală; folosește-o pe cea mai nouă.",
         "reply_not_ready": "Lista se actualizează; încearcă din nou peste un minut."
+    },
+    "empty_tag": {
+        "reply": "👋 Un tag singur primește rar răspuns. Adaugă câteva cuvinte despre ce vrei să discutați."
+    },
+    "contract_requests": {
+        "board": {
+            "title": "📜 Cereri de contracte pentru România",
+            "howto": "Comandanții unităților noastre se pun aici la rând pentru contracte de mercenari în bătăliile României. Guvernul (Președinte, Vicepreședinte, MApN, cabinetul MApN) alege cine primește contract, iar plata vine din trezoreria țării.\n\n**Cum funcționează**\n**1.** Apasă **📝 Cere un contract** și alege bătălia (când sunt mai multe).\n**2.** Completează damage-ul oferit de unitate (`2M`, `500k`) și prețul tău pe 1M damage (`50`). Când bătălia are un 📏 plafon de preț, prețul pornește de la plafon și nu îl poate depăși.\n**3.** Verifică prețul pe 1k, totalul și dacă unitatea poate lua un contract pro, apoi confirmă: unitatea intră la rând pentru bătălia aleasă, în ordinea cererilor.\n**4.** Guvernul aprobă, schimbă prețul (niciodată damage-ul) sau refuză. Primești un mesaj privat; un preț nou trebuie acceptat sau refuzat de tine.\n**5.** După aprobare, guvernul deschide în joc o licitație pe măsura unității tale. Unitățile nu se supralicitează între ele.\n**6.** **🛑 Anulează contractul** cere guvernului să anuleze cererea sau contractul unității; guvernul confirmă și primești un mesaj privat.\n\n-# Unitatea e luată din profilul tău WarEra: trebuie să fii înregistrat la bot și proprietar sau comandant al unei unități urmărite de bot. O singură cerere sau un singur contract pe unitate · cel mult {max_damage} damage pe contract · prețuri de la {min} pe 1M, din {step} în {step}.",
+            "footer": "Repostat în fiecare oră · actualizat",
+            "battles_title": "⚔️ Bătălii",
+            "no_battles": "România nu are acum bătălii active.",
+            "cap": "📏 Plafon **{cap}**/1M ({per_k}/1k)",
+            "no_cap": "📏 Fără plafon",
+            "open_battle": "deschide bătălia",
+            "queue_empty": "_Încă nicio cerere._",
+            "queue_line": "`{n}.` **{unit}** · {damage} · {price}/1M ({per_k}/1k) · 💰 {budget} · {status}",
+            "pro_tag": " · 🎖️ pro",
+            "cancel_tag": " · 🛑 anulare cerută",
+            "requested_by": " · 👤 cerut de {player}",
+            "status_pending": "⏳ în așteptare",
+            "status_offered": "💬 oferit {price}/1M",
+            "status_approved": "✅ aprobat",
+            "status_auction": "🟢 contract câștigat în joc",
+            "more": "… și încă {count}",
+            "more_battles": "… și încă {count} bătălii neafișate"
+        },
+        "button": {
+            "request": "Cere un contract",
+            "cancel": "Anulează contractul",
+            "cap": "Setează plafonul",
+            "approve": "Aprobă",
+            "adjust": "Schimbă prețul",
+            "refuse": "Refuză",
+            "cancel_ok": "Confirmă anularea",
+            "cancel_no": "Păstrează contractul",
+            "accept": "Accept",
+            "decline": "Refuz",
+            "confirm": "Confirmă",
+            "discard": "Renunță",
+            "cancel_confirm": "Cere anularea",
+            "keep": "Nu, lasă"
+        },
+        "modal": {
+            "title": "Cere un contract",
+            "battle": "Bătălia",
+            "damage": "Damage-ul oferit de unitate",
+            "damage_hint": "ex. 2M sau 500k",
+            "damage_desc": "Cel mult {max} pe contract",
+            "price": "Prețul pe 1M damage",
+            "price_hint": "ex. 50",
+            "price_cap": "Plafon: {cap} pe 1M; nu îl poți depăși",
+            "price_caps": "Plafonul fiecărei bătălii e afișat pe panou",
+            "price_no_cap": "Fără plafon; prețul merge din {step} în {step} pe 1M",
+            "adjust_title": "Schimbă prețul",
+            "adjust_price": "Prețul nou pe 1M damage",
+            "adjust_desc": "Damage-ul rămâne cel cerut; unitatea acceptă sau refuză prețul nou",
+            "cap_title": "Setează un plafon de preț",
+            "cap_all": "Toate bătăliile (plafon implicit)",
+            "cap_price": "Prețul maxim pe 1M damage",
+            "cap_desc": "Lasă gol ca să scoți plafonul"
+        },
+        "embed": {
+            "unit": "Unitate",
+            "battle": "Bătălie",
+            "damage": "Damage",
+            "price": "Preț",
+            "price_value": "**{price}**/1M · {per_k}/1k",
+            "price_changed": "~~{old}~~ → **{new}**/1M · {per_k}/1k",
+            "budget": "Buget total",
+            "pro": "Contract pro",
+            "pro_yes": "🎖️ Eligibilă (reputație {rep})",
+            "pro_no": "Neeligibilă (reputație {rep}, necesar {min})",
+            "pro_unknown": "Reputație necunoscută",
+            "requester": "Cerut de",
+            "status": "Stare"
+        },
+        "title": {
+            "confirm": "📝 Verifică cererea",
+            "gov_request": "📝 Cerere de contract",
+            "gov_cancel": "🛑 Cerere de anulare",
+            "gov_accepted": "✅ Unitatea a acceptat prețul nou",
+            "gov_declined": "❌ Unitatea a refuzat prețul nou",
+            "cancel_confirm": "🛑 Ceri guvernului să anuleze?",
+            "dm_approved": "✅ Cererea de contract a fost aprobată",
+            "dm_refused": "❌ Cererea de contract a fost refuzată",
+            "dm_offer": "💬 Guvernul propune un preț nou",
+            "dm_closed": "⌛ Cererea de contract s-a închis",
+            "dm_cancel_ok": "🛑 Anularea a fost confirmată",
+            "dm_cancel_no": "↩️ Anularea a fost refuzată"
+        },
+        "note": {
+            "confirm": "Confirmă ca să intri la rând pentru bătălie. Ca să schimbi ceva, renunță și apasă din nou **Cere un contract**.",
+            "cancel_confirm": "Guvernul primește cererea ta și trebuie să o confirme.",
+            "gov_cancel": "Dacă licitația e deja deschisă sau câștigată în joc, anulați-o și acolo (țara plătește o penalizare de {penalty}%).",
+            "dm_approved": "Guvernul va deschide în joc o licitație pe măsura unității tale. Licitează pe ea; unitățile nu se supralicitează între ele.",
+            "dm_refused": "Guvernul a refuzat această cerere. Poți trimite una nouă de pe panou.",
+            "dm_offer": "Damage-ul rămâne cel cerut de tine. Acceptă sau refuză prețul nou mai jos (sau de pe panou, la **Cere un contract**).",
+            "dm_closed": "Bătălia s-a terminat înainte ca cererea să fie rezolvată.",
+            "dm_cancel_ok": "Guvernul a confirmat anularea. Unitatea ta poate cere un contract nou.",
+            "dm_cancel_no": "Guvernul a păstrat contractul; rămâne cum era."
+        },
+        "status": {
+            "pending": "⏳ Așteaptă guvernul",
+            "offered": "💬 Preț nou propus de {by}; se așteaptă unitatea",
+            "approved": "✅ Aprobat de {by}; deschideți licitația în joc",
+            "accepted": "✅ Unitatea a acceptat prețul nou; deschideți licitația în joc",
+            "refused": "❌ Refuzat de {by}",
+            "declined": "❌ Unitatea a refuzat prețul nou",
+            "cancelled": "🛑 Anulat, confirmat de {by}",
+            "closed": "⌛ Închis: bătălia s-a terminat",
+            "cancel_asked": "🛑 Anulare cerută de {member}",
+            "cancel_kept": "↩️ Contract păstrat de {by}"
+        },
+        "reply": {
+            "not_ready": "Panoul de contracte se încarcă; încearcă din nou peste un minut.",
+            "not_government": "Doar Președintele, Vicepreședintele, MApN și cabinetul MApN pot face asta.",
+            "not_commander": "Doar comandanții de MU pot folosi panoul de contracte.",
+            "offer_pending": "Guvernul a propus un preț nou pentru cererea ta. Acceptă-l sau refuză-l mai întâi:",
+            "no_battles": "România nu are acum bătălii active.",
+            "not_registered": "Nu ești înregistrat la bot (contul tău de Discord nu e legat de un jucător WarEra). Cere ajutorul unui moderator.",
+            "api_error": "WarEra nu a putut fi citit acum; încearcă din nou peste un minut.",
+            "no_unit": "Profilul tău WarEra nu are o unitate militară.",
+            "unit_not_configured": "Unitatea ta **{unit}** nu e printre unitățile urmărite de bot.",
+            "not_unit_commander": "Nu ești proprietar sau comandant al **{unit}** în joc.",
+            "unit_busy": "**{unit}** are deja o cerere sau un contract ({status}, {battle}). Anulează-l mai întâi.",
+            "unit_contracted": "**{unit}** are deja un contract de la România în joc.",
+            "battle_gone": "Bătălia nu mai e activă.",
+            "damage_invalid": "Scrie damage-ul ca număr, de exemplu `2M`, `500k` sau `1500000`.",
+            "damage_max": "Un contract nu poate cere mai mult de {max} damage.",
+            "price_invalid": "Scrie prețul pe 1M damage ca număr, de exemplu `50`.",
+            "price_min": "Prețul trebuie să fie de cel puțin {min} pe 1M damage.",
+            "price_step": "Prețul trebuie să fie multiplu de {step} pe 1M (jocul stabilește prețul contractelor din {step_k} în {step_k} pe 1k).",
+            "price_cap": "Plafonul acestei bătălii e {cap} pe 1M; prețul nu îl poate depăși.",
+            "discarded": "Am renunțat. Apasă **Cere un contract** ca să începi din nou.",
+            "gov_post_failed": "Nu s-a trimis nimic: canalul guvernului nu a putut fi accesat. Încearcă mai târziu sau anunță un membru al guvernului.",
+            "cap_not_saved": "⚠️ Panoul nu a putut fi actualizat, deci plafonul nu apare și s-ar pierde la o repornire a botului. Încearcă din nou peste un minut.",
+            "queued": "✅ Unitatea ta a intrat la rând pentru {battle}. Guvernul a fost anunțat; vei primi un mesaj privat cu răspunsul.",
+            "no_contract": "**{unit}** nu are o cerere sau un contract cu România de anulat.",
+            "cancel_already": "Guvernului i s-a cerut deja anularea.",
+            "cancel_dropped": "Nu s-a trimis nimic.",
+            "cancel_sent": "✅ Guvernului i s-a cerut anularea contractului **{unit}**. Vei primi un mesaj privat cu răspunsul.",
+            "cap_removed": "Plafon scos pentru {battle}.",
+            "cap_set": "Plafon pentru {battle}: {cap}/1M ({per_k}/1k).",
+            "already_handled": "S-a rezolvat deja.",
+            "done": "Gata; {member} a primit un mesaj privat.",
+            "done_dm_failed": "Gata, dar {member} nu a putut primi mesajul privat.",
+            "offer_sent": "Prețul nou i-a fost trimis lui {member}.",
+            "offer_dm_failed": "Prețul nou e salvat, dar {member} nu a putut primi mesajul privat; poate răspunde de pe panou (Cere un contract).",
+            "not_yours": "Nu e cererea ta.",
+            "accepted": "✅ Ai acceptat {price}/1M. Guvernul va deschide licitația.",
+            "declined": "Ai refuzat {price}/1M; cererea s-a închis."
+        }
     }
 }

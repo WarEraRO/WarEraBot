@@ -78,10 +78,15 @@ def init_db() -> None:
             """
             CREATE TABLE IF NOT EXISTS guild_settings (
                 guild_id TEXT PRIMARY KEY,
-                language TEXT
+                language TEXT,
+                disabled_events TEXT
             )
             """
         )
+        # databases created before /toggle_event lack the column; JSON list of event names
+        cur.execute("PRAGMA table_info(guild_settings)")
+        if "disabled_events" not in {row["name"] for row in cur.fetchall()}:
+            cur.execute("ALTER TABLE guild_settings ADD COLUMN disabled_events TEXT")
         cur.execute(
             """
             CREATE TABLE IF NOT EXISTS job_subscriptions (
@@ -442,6 +447,46 @@ def set_guild_language(guild_id: int | str, language: str) -> None:
             ON CONFLICT(guild_id) DO UPDATE SET language=excluded.language
             """,
             (str(guild_id), language),
+        )
+        conn.commit()
+
+
+def get_disabled_events(guild_id: int | str) -> list[str]:
+    """The event names a developer turned off for a guild with /toggle_event.
+
+    Args:
+        guild_id: The Discord guild id.
+
+    Returns:
+        The stored event names (see `utils.events`), or an empty list when none were turned off.
+    """
+    if _USE_DYNAMO:
+        return dynamo.get_disabled_events(guild_id)
+    with _connect() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT disabled_events FROM guild_settings WHERE guild_id = ? LIMIT 1", (str(guild_id),))
+        row = cur.fetchone()
+        return json.loads(row['disabled_events']) if row and row['disabled_events'] else []
+
+
+def set_disabled_events(guild_id: int | str, events: list[str]) -> None:
+    """Insert or replace the list of event names turned off for a guild.
+
+    Args:
+        guild_id: The Discord guild id.
+        events: Every event name that should stay off; an empty list turns them all back on.
+    """
+    if _USE_DYNAMO:
+        return dynamo.set_disabled_events(guild_id, events)
+    with _connect() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO guild_settings (guild_id, disabled_events)
+            VALUES (?, ?)
+            ON CONFLICT(guild_id) DO UPDATE SET disabled_events=excluded.disabled_events
+            """,
+            (str(guild_id), json.dumps(sorted(events))),
         )
         conn.commit()
 

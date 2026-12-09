@@ -12,6 +12,9 @@ from cogs.tasks.bounty_alerts import THREAD_KEY as BOUNTY_THREAD_KEY
 from cogs.tasks.bounty_alerts import bounty_units
 from cogs.tasks.loot_alerts import SUBSCRIPTION_JOB as LOOT_SUBSCRIPTION_JOB
 from cogs.tasks.loot_alerts import SUBSCRIPTION_TARGET as LOOT_SUBSCRIPTION_TARGET
+from cogs.tasks.loot_deals import DEAL_LIMITS, format_limit
+from cogs.tasks.loot_deals import SUBSCRIPTION_JOB as DEALS_SUBSCRIPTION_JOB
+from cogs.tasks.loot_deals import SUBSCRIPTION_TARGET as DEALS_SUBSCRIPTION_TARGET
 from cogs.tasks.buff_monitor import REGEN_SUBSCRIPTION_JOB, REGEN_SUBSCRIPTION_TARGET, REGEN_WARNING_LEAD_MINUTES
 from cogs.tasks.military_unit_contract_monitor import (
     SUBSCRIPTION_JOB,
@@ -35,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 
 class Subscriptions(commands.Cog):
-    """`/subscribe` and `/unsubscribe` for the jobs that ping or DM members: contracts, loot, regen and bounty."""
+    """`/subscribe` and `/unsubscribe` for the jobs that ping or DM members: contracts, loot, loot deals, regen and bounty."""
 
     subscribe = app_commands.Group(
         name="subscribe", description="Get pinged by a bot job.", guild_only=True
@@ -222,6 +225,67 @@ class Subscriptions(commands.Cog):
             await interaction.followup.send(tr("subscriptions.failed"), ephemeral=True)
             return
         key = "subscriptions.loot_unsubscribed" if removed else "subscriptions.loot_not_subscribed"
+        await interaction.followup.send(tr(key), ephemeral=True)
+
+    # ------------------------------------------------------------------ /subscribe loot_deals
+
+    @subscribe.command(name="loot_deals", description="Get a DM when a battle's loot pool has a red item under 3M damage or a gold one under 1M.")
+    async def subscribe_loot_deals(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
+        tr = await get_translator(interaction.guild_id)
+
+        # only the WarEra player linked to the caller's Discord account (see the unidentified_members job)
+        try:
+            api_id = await asyncio.to_thread(find_api_id_by_discord_id, interaction.user.id)
+        except Exception:
+            logger.exception("Could not read the WarEra player linked to %s", interaction.user.id)
+            await interaction.followup.send(tr("subscriptions.failed"), ephemeral=True)
+            return
+        if not api_id:
+            await interaction.followup.send(tr("subscriptions.not_linked"), ephemeral=True)
+            return
+
+        if not await warera.users.get(api_id):
+            await interaction.followup.send(tr("subscriptions.player_not_found"), ephemeral=True)
+            return
+
+        # any linked player may subscribe; the build, bars and debuff are checked before each DM
+        try:
+            created = await asyncio.to_thread(
+                add_job_subscription,
+                DEALS_SUBSCRIPTION_JOB,
+                DEALS_SUBSCRIPTION_TARGET,
+                interaction.user.id,
+                str(api_id),
+                datetime.now(timezone.utc).isoformat(),
+            )
+        except Exception:
+            logger.exception("Could not save the loot deal subscription of %s", interaction.user.id)
+            await interaction.followup.send(tr("subscriptions.failed"), ephemeral=True)
+            return
+        if created:
+            text = tr(
+                "subscriptions.loot_deals_subscribed",
+                red=format_limit(DEAL_LIMITS["mythic"]), gold=format_limit(DEAL_LIMITS["legendary"]),
+            )
+        else:
+            text = tr("subscriptions.loot_deals_already_subscribed")
+        await interaction.followup.send(text, ephemeral=True)
+
+    # ------------------------------------------------------------------ /unsubscribe loot_deals
+
+    @unsubscribe.command(name="loot_deals", description="Stop getting DMs about cheap red and gold items in battle loot pools.")
+    async def unsubscribe_loot_deals(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
+        tr = await get_translator(interaction.guild_id)
+
+        try:
+            removed = await self._remove_subscriptions(interaction.user.id, DEALS_SUBSCRIPTION_JOB)
+        except Exception:
+            logger.exception("Could not remove the loot deal subscription of %s", interaction.user.id)
+            await interaction.followup.send(tr("subscriptions.failed"), ephemeral=True)
+            return
+        key = "subscriptions.loot_deals_unsubscribed" if removed else "subscriptions.loot_deals_not_subscribed"
         await interaction.followup.send(tr(key), ephemeral=True)
 
     # ------------------------------------------------------------------ /subscribe regen
