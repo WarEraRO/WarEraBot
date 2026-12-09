@@ -388,6 +388,37 @@
         "roles_title": "Roluri ({page}/{pages})",
         "no_category": "Fără categorie"
     },
+    "channel_history": {
+        "not_found": "Canalul nu a fost găsit sau nu ai acces la el. Alege un canal din listă.",
+        "bot_no_access": "Nu pot citi istoricul mesajelor din {channel}.",
+        "busy": "Exportul anterior încă rulează. Încearcă din nou după ce se termină.",
+        "failed": "Nu am putut citi mesajele canalului. Încearcă din nou mai târziu.",
+        "send_failed": "Nu ți-am putut trimite fișierul. Încearcă din nou mai târziu.",
+        "empty": "{channel} nu are mesaje din ultimele {days} zile.",
+        "too_large": "Exportul e prea mare pentru a fi trimis, chiar și arhivat. Alege o perioadă mai scurtă.",
+        "sent": "Ți-am trimis un mesaj privat cu istoricul {channel} (ultimele {days} zile, mesaje: {count}).",
+        "truncated": "Au fost incluse doar cele mai noi {max} de mesaje.",
+        "dm_closed": "Nu ți-am putut trimite un mesaj privat (probabil ai mesajele private închise pentru acest server), așa că primești fișierul aici, vizibil doar pentru tine.",
+        "dm_intro": "📄 Istoricul **{channel}** ({server}) din ultimele {days} zile; mesaje: {count}.\nPentru un rezumat, atașează fișierul într-un asistent AI împreună cu acest prompt:",
+        "file": {
+            "title": "Istoricul mesajelor Discord",
+            "server": "Server",
+            "channel": "Canal",
+            "period": "Perioadă",
+            "period_value": "ultimele {days} zile, {start} – {end} ({timezone})",
+            "messages": "Mesaje",
+            "exported_by": "Exportat de",
+            "truncated": "Sunt incluse doar cele mai noi {max} de mesaje din perioadă.",
+            "bot": "bot",
+            "edited": "editat",
+            "reply_to": "răspuns pentru {author}",
+            "attachment": "atașament",
+            "embed": "embed",
+            "forwarded": "redirecționat",
+            "sticker": "autocolant",
+            "poll": "sondaj"
+        }
+    },
     "run_job": {
         "every": "la fiecare {interval}",
         "scheduled": "programat",
@@ -459,6 +490,10 @@
             "inactive_players": {
                 "name": "/inactive_players",
                 "desc": "Listează jucătorii inactivi de mai mult de 3 zile. Rezultatele sunt paginate."
+            },
+            "channel_history": {
+                "name": "/channel_history",
+                "desc": "Îți trimite în privat un fișier cu mesajele unui canal din ultimele 3, 5 sau 7 zile (`period`: 3d/5d/7d), plus un prompt gata făcut pentru a le rezuma cu alt asistent AI. Lista `channel` arată doar canalele și firele active pe care le poți citi; id-ul unui canal la care nu ai acces primește răspunsul „negăsit”. Sunt păstrate cele mai noi 10.000 de mesaje. Dacă ai mesajele private închise, fișierul vine în răspuns, vizibil doar pentru tine. Un singur export odată pentru fiecare membru."
             },
             "mu_stray": {
                 "name": "/mu_stray",
@@ -1758,6 +1793,10 @@
             }
         },
         "inactive_players": {"description": "Listează jucătorii inactivi de mai mult de 3 zile."},
+        "channel_history": {
+            "description": "Primește în privat un fișier cu mesajele unui canal din ultimele 3, 5 sau 7 zile.",
+            "params": {"channel": "Canalul de exportat (doar canalele pe care le poți citi)", "period": "Câte zile în urmă să fie incluse"}
+        },
         "promotions": {"description": "Verifică dacă membrii noi pot fi promovați și dacă respectă regulile."},
         "country_strays": {"description": "Listează jucătorii a căror cetățenie nu este printre țările permise configurate."},
         "discorless": {"description": "Listează cetățenii României care nu sunt pe Discord ca membri Citizen/Newbie."},
