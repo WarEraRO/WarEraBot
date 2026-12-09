@@ -19,7 +19,6 @@ _COMMAND_IDS: List[str] = [
     "remove_diplomacy",
     "delete_diplomacy",
     "nap",
-    "priority",
     "fightstatus",
     "country_strays",
     "discorless",

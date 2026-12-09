@@ -441,10 +441,6 @@
                 "name": "/nap add country_a country_b | /nap remove country_a country_b | /nap list",
                 "desc": "Government-only. Manage the internal NAP list used by the hourly battle monitor. Country fields support autocomplete from the current WarEra country list."
             },
-            "priority": {
-                "name": "/priority list | /priority refresh | /priority add link description | /priority set entry_number description | /priority move entry_number_a entry_number_b | /priority remove entry_number",
-                "desc": "Manage battle order priorities from the battle order monitor cache. `list` shows active priorities with descriptions; government-only actions can refresh Romania order checks, add an active battle manually, set order descriptions (notes, up to 95 characters), swap priorities, or remove a priority so it is not auto-added again unless manually added. Every change also shows on the battle board in the battle-orders channel."
-            },
             "fightstatus": {
                 "name": "/fightstatus [military_unit]",
                 "desc": "Fetch fight status for fighters. Without `military_unit`, operates on members with the configured 'fight' role; with `military_unit` fetches members of that unit. Results are paginated (10 per page) and include buff/debuff status, health/hunger, level, and online state. Filters for Buffed/Neutral/Debuffed available."
@@ -507,7 +503,7 @@
             },
             "mu_order_alignment": {
                 "name": "/mu_order_alignment military_unit",
-                "desc": "Check whether the active battle orders of a configured military unit (autocomplete) follow Romania's country orders. Lists MU orders on the opposite side, MU orders on battles Romania did not order, Romania orders the MU has not copied, aligned orders and tournament orders, with each order's priority level and the battle's place in `/priority list`. The reply is posted in the channel; nobody is pinged."
+                "desc": "Check whether the active battle orders of a configured military unit (autocomplete) follow Romania's country orders. Lists MU orders on the opposite side, MU orders on battles Romania did not order, Romania orders the MU has not copied, aligned orders and tournament orders, with each order's priority level and the battle's place on the battle board. The reply is posted in the channel; nobody is pinged."
             },
             "player_alignment": {
                 "name": "/player_alignment [military_unit]",
@@ -762,25 +758,7 @@
         "list_empty": "No NAPs configured."
     },
     "battle_orders": {
-        "monitor_not_loaded": "Battle order monitor is not loaded.",
-        "list_title": "Battle Order Priorities",
-        "list_empty": "No battle order priorities are currently active.",
-        "order_description": "Order Description: {description}",
         "refreshed": "Battle order priorities refreshed. Added {count} new priorities.",
-        "invalid_number": "Invalid priority number.",
-        "updated": "Updated priority {number}.",
-        "added": "Priority added. It is priority {number}.",
-        "invalid_numbers": "One or both priority numbers are invalid.",
-        "swapped": "Swapped priorities {first} and {second}.",
-        "removed": "Removed priority {number}.",
-        "invalid_link": "Invalid battle link.",
-        "fetch_failed": "Could not fetch active battles.",
-        "not_active": "Battle is not active or could not be found.",
-        "tournament_fetch_failed": "Could not fetch the tournament for this battle.",
-        "only_country_tournaments": "Only country tournament battles can be added as priorities.",
-        "already_listed": "That battle is already in the priority list.",
-        "priority_added": "Priority added.",
-        "skipped_cannot_move": "A skipped battle can't be moved. Restore it with Skip on the battle board first.",
         "unknown_region": "Unknown region",
         "tournament": "Tournament",
         "tournament_title": "Tournament: {side} {side_team} - {opponent_team} {opponent_side}"
@@ -812,13 +790,10 @@
         },
         "change": {
             "move": "Prio {old} → {new} on {battle}",
-            "swap": "Prio {first} ⇄ {second}",
             "skip": "Skipped {battle}",
             "unskip": "Restored {battle}",
             "note_set": "Note on {battle}",
-            "note_removed": "Note removed on {battle}",
-            "added": "Added by hand: {battle}",
-            "removed": "Removed {battle}"
+            "note_removed": "Note removed on {battle}"
         },
         "reply": {
             "not_government": "Only government members can change the priorities.",
@@ -932,13 +907,13 @@
         "tournament_title": "🏆 Tournament ({count})",
         "for_side": "for {side}",
         "ordered_for": "{who} for {side}",
-        "priority_number": "/priority #{number}",
+        "priority_number": "Board #{number}",
         "priority": {
             "high": "High",
             "medium": "Medium",
             "low": "Low"
         },
-        "footer": "{mu} = MU order · 🔴 High 🟡 Medium 🟢 Low · /priority # = place in the bot's priority list"
+        "footer": "{mu} = MU order · 🔴 High 🟡 Medium 🟢 Low · Board # = place on the battle board"
     },
     "mu_positions": {
         "unknown_unit": "Unknown military unit. Pick one from the list.",

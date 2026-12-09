@@ -444,10 +444,6 @@
                 "name": "/nap add country_a country_b | /nap remove country_a country_b | /nap list",
                 "desc": "Doar pentru guvern. Gestionează lista internă de NAP-uri folosită de monitorul orar al bătăliilor. Câmpurile de țară au sugestii din lista actuală de țări WarEra."
             },
-            "priority": {
-                "name": "/priority list | /priority refresh | /priority add link description | /priority set entry_number description | /priority move entry_number_a entry_number_b | /priority remove entry_number",
-                "desc": "Gestionează prioritățile ordinelor de luptă din memoria monitorului de ordine. `list` arată prioritățile active cu descrieri; acțiunile rezervate guvernului pot reîmprospăta verificarea ordinelor României, adăuga manual o bătălie activă, seta descrieri (note, cel mult 95 de caractere), inversa priorități sau elimina o prioritate ca să nu mai fie adăugată automat decât manual. Orice schimbare apare și pe panoul bătăliilor din canalul battle-orders."
-            },
             "fightstatus": {
                 "name": "/fightstatus [military_unit]",
                 "desc": "Afișează starea de luptă a luptătorilor. Fără `military_unit`, folosește membrii cu rolul de luptă configurat; cu `military_unit`, membrii acelei unități. Rezultatele sunt paginate (10 pe pagină) și includ buff/debuff, viață/foame, nivel și dacă sunt online. Filtre disponibile: Cu buff/Neutri/Cu debuff."
@@ -510,7 +506,7 @@
             },
             "mu_order_alignment": {
                 "name": "/mu_order_alignment military_unit",
-                "desc": "Verifică dacă ordinele de luptă active ale unei unități militare configurate (cu sugestii) urmează ordinele de țară ale României. Arată ordinele MU pe tabăra opusă, ordinele MU pe bătălii fără ordin de la România, ordinele României pe care MU nu le-a copiat, ordinele aliniate și cele de turneu, cu nivelul de prioritate al fiecărui ordin și locul bătăliei în `/priority list`. Răspunsul e postat în canal; nimeni nu primește mențiune."
+                "desc": "Verifică dacă ordinele de luptă active ale unei unități militare configurate (cu sugestii) urmează ordinele de țară ale României. Arată ordinele MU pe tabăra opusă, ordinele MU pe bătălii fără ordin de la România, ordinele României pe care MU nu le-a copiat, ordinele aliniate și cele de turneu, cu nivelul de prioritate al fiecărui ordin și locul bătăliei pe panoul bătăliilor. Răspunsul e postat în canal; nimeni nu primește mențiune."
             },
             "player_alignment": {
                 "name": "/player_alignment [military_unit]",
@@ -765,25 +761,7 @@
         "list_empty": "Nu este configurat niciun NAP."
     },
     "battle_orders": {
-        "monitor_not_loaded": "Monitorul ordinelor de luptă nu este încărcat.",
-        "list_title": "Prioritățile ordinelor de luptă",
-        "list_empty": "Nu există momentan nicio prioritate activă.",
-        "order_description": "Descrierea ordinului: {description}",
         "refreshed": "Prioritățile au fost reîmprospătate. Priorități noi adăugate: {count}.",
-        "invalid_number": "Număr de prioritate invalid.",
-        "updated": "Prioritatea {number} a fost actualizată.",
-        "added": "Prioritate adăugată. Este prioritatea {number}.",
-        "invalid_numbers": "Unul sau ambele numere de prioritate sunt invalide.",
-        "swapped": "Prioritățile {first} și {second} au fost inversate.",
-        "removed": "Prioritatea {number} a fost eliminată.",
-        "invalid_link": "Link de bătălie invalid.",
-        "fetch_failed": "Bătăliile active nu au putut fi preluate.",
-        "not_active": "Bătălia nu este activă sau nu a putut fi găsită.",
-        "tournament_fetch_failed": "Turneul acestei bătălii nu a putut fi preluat.",
-        "only_country_tournaments": "Doar bătăliile din turneele de țări pot fi adăugate ca priorități.",
-        "already_listed": "Bătălia este deja în lista de priorități.",
-        "priority_added": "Prioritate adăugată.",
-        "skipped_cannot_move": "O bătălie abandonată nu poate fi mutată. Reia-o mai întâi cu Renunță din panoul bătăliilor.",
         "unknown_region": "Regiune necunoscută",
         "tournament": "Turneu",
         "tournament_title": "Turneu: {side} {side_team} - {opponent_team} {opponent_side}"
@@ -815,13 +793,10 @@
         },
         "change": {
             "move": "Prioritate {old} → {new}: {battle}",
-            "swap": "Prioritate {first} ⇄ {second}",
             "skip": "Renunțat la: {battle}",
             "unskip": "Reluată: {battle}",
             "note_set": "Notă: {battle}",
-            "note_removed": "Notă ștearsă: {battle}",
-            "added": "Adăugată manual: {battle}",
-            "removed": "Eliminată: {battle}"
+            "note_removed": "Notă ștearsă: {battle}"
         },
         "reply": {
             "not_government": "Doar membrii guvernului pot schimba prioritățile.",
@@ -936,13 +911,13 @@
         "tournament_title": "🏆 Turneu ({count})",
         "for_side": "pentru {side}",
         "ordered_for": "{who} pentru {side}",
-        "priority_number": "/priority #{number}",
+        "priority_number": "Panou #{number}",
         "priority": {
             "high": "Ridicată",
             "medium": "Medie",
             "low": "Scăzută"
         },
-        "footer": "{mu} = ordin MU · 🔴 Ridicată 🟡 Medie 🟢 Scăzută · /priority # = locul în lista de priorități a botului"
+        "footer": "{mu} = ordin MU · 🔴 Ridicată 🟡 Medie 🟢 Scăzută · Panou # = locul pe panoul bătăliilor"
     },
     "mu_positions": {
         "unknown_unit": "Unitate militară necunoscută. Alege una din listă.",
@@ -1695,36 +1670,6 @@
                 "params": {"country_a": "Prima țară", "country_b": "A doua țară"}
             },
             "list": {"description": "Listează pactele de neagresiune configurate."}
-        },
-        "priority": {
-            "description": "Gestionează prioritățile ordinelor de luptă.",
-            "list": {"description": "Listează prioritățile actuale ale ordinelor de luptă."},
-            "refresh": {"description": "Forțează reîmprospătarea priorităților ordinelor de luptă."},
-            "set": {
-                "description": "Setează descrierea unei priorități.",
-                "params": {
-                    "entry_number": "Numărul priorității din /priority list",
-                    "description": "Descrierea ordinului"
-                }
-            },
-            "add": {
-                "description": "Adaugă o bătălie activă în lista de priorități.",
-                "params": {
-                    "link": "Linkul bătăliei din WarEra",
-                    "description": "Descrierea ordinului"
-                }
-            },
-            "move": {
-                "description": "Inversează două priorități.",
-                "params": {
-                    "entry_number_a": "Numărul primei priorități",
-                    "entry_number_b": "Numărul celei de-a doua priorități"
-                }
-            },
-            "remove": {
-                "description": "Elimină o prioritate.",
-                "params": {"entry_number": "Numărul priorității din /priority list"}
-            }
         },
         "mu_stray": {"description": "Listează jucătorii care nu aparțin niciunei unități militare configurate."},
         "pills": {

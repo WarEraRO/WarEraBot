@@ -3,7 +3,7 @@
 Read-only and on demand: the reply is posted in the channel and nobody is pinged. Both order sets come from the live
 active-battle list (`countryOrders` / `muOrders` of each side); priority levels come from battleOrder.getByBattle.
 The in-game order rank is hidden from the bot's API key, so the national ranking shown is the battle's place
-in the bot's /priority list.
+on the bot's battle board.
 """
 import asyncio
 import logging
@@ -166,7 +166,7 @@ class MuOrderAlignment(commands.Cog):
                 self._region_names[region_id] = str(region["name"])
 
     async def _priority_numbers(self) -> dict[str, int]:
-        """Battle id -> its 1-based place in the bot's /priority list; empty when the monitor is not loaded."""
+        """Battle id -> its 1-based place on the bot's battle board; empty when the monitor is not loaded."""
         monitor = self.bot.get_cog("BattleOrderMonitorJob") if self.bot else None
         if monitor is None:
             return {}
@@ -236,7 +236,7 @@ class MuOrderAlignment(commands.Cog):
         return country_with_flag(self._country_names.get(country_id), left=True, unknown=tr("common.unknown"))
 
     def _battle_title(self, battle: dict, numbers: dict[str, int], tr: Translator) -> str:
-        """Linked "A vs B", then the region and the battle's /priority number when known."""
+        """Linked "A vs B", then the region and the battle's board number when known."""
         attacker = str((battle.get("attacker") or {}).get("country") or "")
         defender = str((battle.get("defender") or {}).get("country") or "")
         unknown = tr("common.unknown")
@@ -294,7 +294,7 @@ class MuOrderAlignment(commands.Cog):
     ) -> list[discord.Embed]:
         """The verdict and order counts, then one section per non-empty category, problems first.
 
-        Within a section, battles in the /priority list come first in its order, then by priority level.
+        Within a section, battles on the battle board come first in its order, then by priority level.
         Content over EMBED_TOTAL_LIMIT continues in more embeds numbered "(i/N)".
         """
         country = country_with_flag(COUNTRY_NAME, left=True)
