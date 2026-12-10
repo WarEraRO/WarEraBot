@@ -199,12 +199,25 @@ def battle_name(entry: dict) -> str:
     return f"{side} vs {other}"
 
 
-def score_text(score: tuple[int, int, int] | None) -> str:
-    """Rounds won by the attacker and the defender out of the rounds needed ("1–0/2"); "?" when unknown."""
+def score_text(tr: Translator, score: tuple[int, int, int] | None, side_name: str | None) -> str:
+    """A battle's progress: the round being fought, the rounds score and how many rounds Romania still needs.
+
+    Reads like "(R3 · 1–1 · 1 more to win)", the score attacker first like the battle line. Once one side has
+    won the rounds it needs, only the score is shown ("(2–1)").
+
+    Args:
+        tr: The server's translator.
+        score: ``(attacker rounds won, defender rounds won, rounds to win)``, or None when unknown ("?").
+        side_name: ``"attacker"`` or ``"defender"``, the side Romania fights for.
+    """
     if score is None:
         return "?"
     attacker, defender, to_win = score
-    return f"{attacker}–{defender}/{to_win}"
+    rounds = f"{attacker}–{defender}"
+    if max(attacker, defender) >= to_win:
+        return f"({rounds})"
+    ours = defender if side_name == "defender" else attacker
+    return tr("battle_board.score", round=attacker + defender + 1, score=rounds, left=to_win - ours)
 
 
 def battle_lines(tr: Translator, number: int, entry: dict, score: tuple[int, int, int] | None) -> list[str]:
@@ -228,8 +241,11 @@ def battle_lines(tr: Translator, number: int, entry: dict, score: tuple[int, int
     if entry.get("skipped"):
         marks += f"{SKIP_MARK} "
         battle = f"~~{battle}~~"
-    link = f"[{tr('battle_board.open')}]({entry.get('battle_link')})"
-    lines = [f"`{number}.` {marks}{battle} · {score_text(score)} · {link}"]
+    # the whole battle is the link to it (bold, italics and strikethrough render inside link text)
+    link = entry.get("battle_link")
+    if link:
+        battle = f"[{battle}]({link})"
+    lines = [f"`{number}.` {marks}{battle} · {score_text(tr, score, entry.get('side_name'))}"]
     note = entry.get("description")
     if note:
         lines.append(f" ↳ {NOTE_PREFIX}{discord.utils.escape_markdown(note)}")

@@ -85,6 +85,7 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.tasks.mu_help_request")
         await self.load_extension("cogs.tasks.welcome_gifts")
         await self.load_extension("cogs.tasks.contract_requests")
+        await self.load_extension("cogs.tasks.mu_transfers")
 
         await self.load_extension("cogs.commands.fight_status")
         await self.load_extension("cogs.commands.diplomacy")
