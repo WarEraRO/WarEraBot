@@ -802,10 +802,10 @@
         "title": "⚔️ Romania — Battle Board",
         "empty": "Romania has no active battle orders right now.",
         "more": "…+{count} more (see the menu)",
-        "open": "open",
+        "score": "(R{round} · {score} · {left} more to win)",
         "changes_title": "Recent priority changes",
         "last_update": "Last manual update by {member} · {date} ({relative})",
-        "footer": "Priority set by the Romanian Government · ⏫ top  🔼 up  🔽 down  ⏬ bottom  ✖️ deselect  📝 note  🚫 skip",
+        "footer": "Priority set by the Romanian Government",
         "placeholder": "Select a battle to reprioritize…",
         "no_battles_option": "No battles",
         "button": {

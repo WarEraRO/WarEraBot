@@ -805,10 +805,10 @@
         "title": "⚔️ România — Panoul bătăliilor",
         "empty": "România nu are acum ordine de luptă active.",
         "more": "…+{count} (vezi meniul)",
-        "open": "deschide",
+        "score": "(R{round} · {score} · încă {left} de câștigat)",
         "changes_title": "Schimbări recente de prioritate",
         "last_update": "Ultima actualizare manuală: {member} · {date} ({relative})",
-        "footer": "Prioritate stabilită de Guvernul României · ⏫ prima  🔼 sus  🔽 jos  ⏬ ultima  ✖️ deselectează  📝 notă  🚫 renunță",
+        "footer": "Prioritate stabilită de Guvernul României",
         "placeholder": "Alege o bătălie pentru a-i schimba prioritatea…",
         "no_battles_option": "Nicio bătălie",
         "button": {
