@@ -23,6 +23,7 @@
         "mu_challenge_tracker": { "minutes": 1 },
         "mu_contract_monitor": { "seconds": 30 },
         "mu_help_requests": { "minutes": 1 },
+        "mu_transfers": { "hours": 1 },
         "order_tracker": { "minutes": 5 },
         "party_roles": { "hours": 1 },
         "reddit_monitor": { "minutes": 5 },
@@ -94,7 +95,8 @@
                 "weeklyReportId": 1465417729812074741,
                 "bountyId": 1465417729812074741,
                 "contestId": 1465417729812074741,
-                "helpRequestsId": 1465417729812074741
+                "helpRequestsId": 1465417729812074741,
+                "battleManagementId": 1465417729812074741
             },
             "designation": "fight",
             "friendlyName": "Walla"

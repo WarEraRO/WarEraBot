@@ -724,6 +724,10 @@
             "contract_requests": {
                 "name": "contract_requests — la fiecare 5 minute",
                 "desc": "Ține la zi panoul cererilor de contracte din threadul pentru cereri (channels.contract_requests): bătăliile active ale României, fiecare cu plafonul de preț și coada de cereri (unitate, damage, preț pe 1M și pe 1k, total, pro, stare, cine a cerut). Comandanții unităților din config cer un contract (bătălie, damage, preț) sau anularea lui; guvernul (roles.government și roles.cabinets.mod) e etichetat în canalul cabinetului MApN și aprobă, schimbă prețul sau refuză, și stabilește plafoanele. Cei care cer primesc un mesaj privat la fiecare decizie și acceptă sau refuză un preț schimbat. Aprobarea nu creează nimic în joc: guvernul deschide licitația manual. Panoul e repostat în fiecare oră ca să rămână ultimul mesaj și e editat când se schimbă o cerere. Cererile se închid când se termină bătălia. Nu se salvează nimic în baza de date: după o repornire, cererile și plafoanele sunt citite înapoi din mesajele botului."
+            },
+            "mu_transfers": {
+                "name": "mu_transfers — panoul mutărilor fight/eco (date cu butonul Reîmprospătează; ținut ultimul în fiecare oră)",
+                "desc": "Ține un panou al mutărilor fight/eco în threadul din threadIds.battleManagementId al unei unități (Wallachians): numele unității din joc (cu link) și membri/capacitate, jucătorii care trec pe fight (intră în unitate) și pe eco (intră într-o unitate colaboratoare, afișată cu link și membri), fiecare cu ziua mutării și unitatea din care pleacă, locurile libere ale unității după toate mutările (negative când vor să intre prea mulți: locurile se dau în ordinea zilei, iar ⏳ arată cine nu are încă loc) și membrii și locurile libere ale fiecărei unități colaboratoare. Unitățile colaboratoare sunt celelalte unități configurate care folosesc același canal. Butoanele sunt pentru proprietarul și comandanții unității din joc (legați de bot) și pentru developeri. Adaugă jucător primește orice jucător după numele din joc (un membru al unității sau al unei unități colaboratoare eliberează un loc acolo; ceilalți vin din afară), cu lista, ziua și, pentru eco, unitatea colaboratoare (și una plină). Elimină jucător alege un jucător de pe listă. Reîmprospătează e singurul care recitește datele: scoate mutările deja făcute, taie jucătorii care și-au ratat ziua și îi scoate la următoarea reîmprospătare. În fiecare oră panoul e repostat dacă s-a scris ceva după el, ca să rămână ultimul mesaj (atunci nu se citesc date). Nu se salvează nimic în baza de date: după o repornire, panoul e citit înapoi din propriul mesaj."
             }
         }
     },
@@ -2110,6 +2114,74 @@
             "not_yours": "Nu e cererea ta.",
             "accepted": "✅ Ai acceptat {price}/1M. Guvernul va deschide licitația.",
             "declined": "Ai refuzat {price}/1M; cererea s-a închis."
+        }
+    },
+    "mu_transfers": {
+        "members": "👥 Membri: **{count}**",
+        "places_after": "🧮 Locuri în {unit} după mutări: **{count}**",
+        "refreshed": "🔄 Date din {time} · apasă 🔄 Reîmprospătează ca să le actualizezi",
+        "fight_title": "⚔️ Trec pe fight ({count})",
+        "eco_title": "🏭 Trec pe eco ({count})",
+        "fight_line": "`{number}.` **{player}** — 📅 {day} · din {unit}",
+        "eco_line": "`{number}.` **{player}** — 📅 {day} → {unit} ({count})",
+        "from_suffix": " · din {unit}",
+        "outside": "afară",
+        "no_place": " · ⏳ încă fără loc",
+        "missed": " · ❌ ziua a trecut, se scoate la următoarea reîmprospătare",
+        "empty": "—",
+        "collaborators_title": "🤝 Unități colaboratoare",
+        "collaborator_line": "{unit} · 👥 {count} · locuri libere după mutări: **{free}**",
+        "no_collaborators": "Nicio altă unitate configurată nu folosește canalul acestei unități.",
+        "footer": "Datele se schimbă doar cu Reîmprospătează · butoane: proprietarul și comandanții unității · locurile se dau în ordinea zilei · o zi ratată e tăiată, apoi scoasă la următoarea reîmprospătare",
+        "date_format": "%a %d %b",
+        "list": {
+            "f": "fight",
+            "e": "eco"
+        },
+        "button": {
+            "add": "Adaugă jucător",
+            "remove": "Elimină jucător",
+            "refresh": "Reîmprospătează"
+        },
+        "modal": {
+            "add_title": "Adaugă un jucător",
+            "kind": "Lista",
+            "kind_fight": "Trece pe fight (intră în {unit})",
+            "kind_eco": "Trece pe eco (intră într-o unitate colaboratoare)",
+            "player": "Numele din joc",
+            "player_desc": "Numele exact de utilizator din WarEra; orice jucător, cu sau fără unitate",
+            "player_hint": "ex. Tert",
+            "day": "Ziua mutării",
+            "unit": "Unitate colaboratoare (doar eco)",
+            "unit_desc": "Unde merge jucătorul eco; merge și o unitate plină, mutarea așteaptă un loc",
+            "unit_option": "👥 {count} · locuri libere după mutări: {free}",
+            "no_units": "Nu e configurată nicio unitate colaboratoare, deci se pot adăuga doar mutări pe fight.",
+            "remove_title": "Elimină un jucător",
+            "remove_player": "Jucător",
+            "remove_option": "{player} — {list} · {day}"
+        },
+        "reply": {
+            "not_ready": "Panoul se încarcă încă; încearcă din nou peste un minut.",
+            "not_leader": "Doar proprietarul și comandanții unității {unit} din joc pot folosi acest panou.",
+            "not_registered": "Contul tău de Discord nu e încă legat de un jucător WarEra. Botul face legătura după nickname la câteva ore; încearcă mai târziu.",
+            "api_error": "WarEra nu a putut fi citit; încearcă din nou peste un minut.",
+            "full": "Panoul are deja {max} jucători; elimină unul mai întâi.",
+            "nothing_to_remove": "Niciun jucător nu e pe listă.",
+            "bad_form": "Completează toate câmpurile formularului.",
+            "unit_required": "Alege unitatea colaboratoare în care merge jucătorul eco.",
+            "player_not_found": "Niciun jucător WarEra nu se numește **{player}**.",
+            "already_listed": "**{player}** e deja pe listă; elimină mai întâi intrarea ca să schimbi mutarea.",
+            "already_member": "**{player}** face deja parte din {unit}.",
+            "bad_unit": "Unitatea aleasă nu mai e unitate colaboratoare.",
+            "write_failed": "Panoul nu a putut fi actualizat, deci nu s-a schimbat nimic. Încearcă din nou.",
+            "added": "Am adăugat **{player}** pe lista {list} pentru {day}.",
+            "already_removed": "Jucătorul nu mai e pe listă.",
+            "removed": "Am eliminat **{player}** de pe panou.",
+            "just_refreshed": "Panoul tocmai a fost reîmprospătat.",
+            "refreshed": "Panou reîmprospătat.",
+            "refreshed_done": "Mutări încheiate, scoase de pe panou: {players}",
+            "refreshed_crossed": "Ziua mutării a trecut, intrări tăiate (se scot la următoarea reîmprospătare): {players}",
+            "refreshed_dropped": "Intrări tăiate la reîmprospătarea anterioară, acum scoase: {players}"
         }
     }
 }

@@ -721,6 +721,10 @@
             "contract_requests": {
                 "name": "contract_requests — every 5 minutes",
                 "desc": "Keeps the contract request board in the contract requests thread (channels.contract_requests): Romania's active battles, each with its rate cap and its queue of requests (unit, damage, price per 1M and per 1k, total, pro, status, who asked). Commanders of the units in the config ask for a contract (battle, damage, price) or for its cancellation; the government (roles.government and roles.cabinets.mod) is tagged in the government mod cabinet channel and approves, changes the price or refuses, and sets the rate caps. Requesters get a DM with each decision and accept or decline a changed price. Approving creates nothing in the game: the government opens the auction by hand. The board is posted again every hour so it stays at the bottom, and edited when a request changes. Requests close when their battle ends. Nothing is stored in the database: after a restart the requests and caps are read back from the bot's messages."
+            },
+            "mu_transfers": {
+                "name": "mu_transfers — fight/eco transfer board (data with its Refresh button; kept last every hour)",
+                "desc": "Keeps a fight/eco transfer board in the thread set in a unit's threadIds.battleManagementId (Wallachians): the unit's in-game name (linked) and members/capacity, the players switching to fight (joining the unit) and to eco (joining a collaborator unit, shown with that unit's link and members), each with the day they must move and the unit they leave, the unit's free places once every move is done (negative when too many want in: places go in order of day and ⏳ marks who has none yet) and each collaborator unit's members and free places. Collaborator units are the other configured units that share the unit's channel. The buttons are for the unit's in-game owner and commanders (linked to the bot) and developers. Add player takes any player by in-game name (a member of the unit or of a collaborator unit frees a place there; anyone else comes from outside) with the list, the day and, for eco, the collaborator unit (full ones too). Remove player picks a listed player. Refresh is the only thing that reads the counts again: it removes the moves already done, crosses out the players who missed their day and removes those at the next refresh. Every hour the board is posted again if anything was written after it, so it stays the last message (no data is read then). Nothing is stored in the database: after a restart the board is read back from its own message."
             }
         }
     },
@@ -1860,6 +1864,74 @@
             "not_yours": "This isn't your request.",
             "accepted": "✅ You accepted {price}/1M. The government will open the auction.",
             "declined": "You declined {price}/1M; the request is closed."
+        }
+    },
+    "mu_transfers": {
+        "members": "👥 Members: **{count}**",
+        "places_after": "🧮 Places in {unit} after the moves: **{count}**",
+        "refreshed": "🔄 Counts from {time} · press 🔄 Refresh to update them",
+        "fight_title": "⚔️ Switching to fight ({count})",
+        "eco_title": "🏭 Switching to eco ({count})",
+        "fight_line": "`{number}.` **{player}** — 📅 {day} · from {unit}",
+        "eco_line": "`{number}.` **{player}** — 📅 {day} → {unit} ({count})",
+        "from_suffix": " · from {unit}",
+        "outside": "outside",
+        "no_place": " · ⏳ no place yet",
+        "missed": " · ❌ missed the day, removed at the next refresh",
+        "empty": "—",
+        "collaborators_title": "🤝 Collaborator units",
+        "collaborator_line": "{unit} · 👥 {count} · free after the moves: **{free}**",
+        "no_collaborators": "No other configured unit shares this unit's channel.",
+        "footer": "Counts change only with Refresh · buttons: the unit's owner and commanders · places go in order of day · a missed day is crossed out, then removed at the next refresh",
+        "date_format": "%a %d %b",
+        "list": {
+            "f": "fight",
+            "e": "eco"
+        },
+        "button": {
+            "add": "Add player",
+            "remove": "Remove player",
+            "refresh": "Refresh"
+        },
+        "modal": {
+            "add_title": "Add a player",
+            "kind": "List",
+            "kind_fight": "Switch to fight (join {unit})",
+            "kind_eco": "Switch to eco (join a collaborator unit)",
+            "player": "In-game name",
+            "player_desc": "The exact WarEra username; any player, in a unit or not",
+            "player_hint": "e.g. Tert",
+            "day": "Day of the move",
+            "unit": "Collaborator unit (eco only)",
+            "unit_desc": "Where the eco player goes; a full unit is fine, the move waits for a place",
+            "unit_option": "👥 {count} · free after the moves: {free}",
+            "no_units": "No collaborator unit is configured, so only fight moves can be added.",
+            "remove_title": "Remove a player",
+            "remove_player": "Player",
+            "remove_option": "{player} — {list} · {day}"
+        },
+        "reply": {
+            "not_ready": "The board is still loading; try again in a minute.",
+            "not_leader": "Only the owner and commanders of {unit} in the game can use this board.",
+            "not_registered": "Your Discord account isn't linked to a WarEra player yet. The bot links members by nickname every few hours; try again later.",
+            "api_error": "WarEra could not be read; try again in a minute.",
+            "full": "The board already lists {max} players; remove one first.",
+            "nothing_to_remove": "No player is listed.",
+            "bad_form": "Fill in every field of the form.",
+            "unit_required": "Pick the collaborator unit the eco player goes to.",
+            "player_not_found": "No WarEra player is named **{player}**.",
+            "already_listed": "**{player}** is already listed; remove the entry first to change the move.",
+            "already_member": "**{player}** is already in {unit}.",
+            "bad_unit": "That unit isn't a collaborator unit anymore.",
+            "write_failed": "The board could not be updated, so nothing changed. Try again.",
+            "added": "Added **{player}** to the {list} list for {day}.",
+            "already_removed": "That player isn't listed anymore.",
+            "removed": "Removed **{player}** from the board.",
+            "just_refreshed": "The board was just refreshed.",
+            "refreshed": "Board refreshed.",
+            "refreshed_done": "Moves done, removed from the board: {players}",
+            "refreshed_crossed": "Missed their day, crossed out (removed at the next refresh): {players}",
+            "refreshed_dropped": "Crossed out at the last refresh, now removed: {players}"
         }
     }
 }
