@@ -1,18 +1,21 @@
-"""mu_transfers: a military unit's fight/eco transfer board, in the unit's ``threadIds.battleManagementId`` thread.
+"""mu_transfers: the fight/eco transfer board of a group of military units, in its ``battleManagementId`` thread.
 
-The board shows the unit's in-game name (linked to its page) and its members against its capacity, the
-players who will switch to fight (join the unit) and to eco (join a collaborator unit), each with the day
-they must move, the unit's free places once every move is done (negative when too many want in; places go
-in order of day) and each collaborator unit's members and free places. Collaborator units are the other
-configured units that share the unit's ``channelId``. See `utils.mu_transfers` for the arithmetic.
+A group is every configured unit that shares one ``channelId``. The group's board lives in the
+``threadIds.battleManagementId`` thread of its host, the first unit of the group (config order) that sets
+it; the host's id keys the board's buttons and title link, but on the board every unit of the group is
+equal. The board lists the players who will switch to fight and to eco (a tag chosen per move, which only
+picks the list), each with the day they must move, the unit they leave and the unit of the group they join
+(⏳ when it has no place for them yet; places go per unit in order of day), then every unit of the group
+with its members, capacity and free places once every move is done. Units are shown by their in-game
+names. See `utils.mu_transfers` for the arithmetic.
 
-Buttons (``DynamicItem`` items, so they keep working after a restart), all for the unit's in-game owner and
-commanders (matched through the bot's player link) and the Developer role:
+Buttons (``DynamicItem`` items, so they keep working after a restart), all for the in-game owner and
+commanders of any unit of the group (matched through the bot's player link) and the Developer role:
 
-- **Add player**: a form with the list (fight or eco), the in-game name, the day and, for eco, the
-  collaborator unit (every one is offered, full ones too: the move then waits for a place). Any player may
-  be added: a member of the unit or of a collaborator unit frees a place there, anyone else counts as from
-  outside. Only a fight player already in the unit, or an eco player already in the chosen unit, is refused.
+- **Add player**: a form with the list (fight or eco), the in-game name, the unit they join (every unit of
+  the group is offered, full ones too: the move then waits for a place) and the day. Any player may be
+  added: a member of a unit of the group frees a place there, anyone else counts as from outside. A player
+  already in the chosen unit, or already listed, is refused.
 - **Remove player**: a form with a menu of the listed players.
 - **Refresh**: reads the units' members again. Moves that are done (the player is in the unit they join)
   are removed; a player still not moved after their day is crossed out, and a crossed-out entry is removed
@@ -22,8 +25,9 @@ The hourly loop (``task_intervals.mu_transfers``) only keeps the board the threa
 anything was posted after it, the board is posted again (same state, no API read) and the old one deleted.
 
 State lives in memory and in the board's title link (no database). When the bot starts it reads the thread's
-last HISTORY_LIMIT messages, adopts its newest board (deleting older ones) and reads back the state; with no
-board it reads the units and posts one. Until then the buttons answer "not ready".
+last HISTORY_LIMIT messages, adopts its newest board (deleting older ones), reads back the state (a version 1
+board of one unit is converted) and redraws it; with no board it reads the units and posts one. Until then
+the buttons answer "not ready".
 """
 
 import asyncio
@@ -66,10 +70,10 @@ NAME_LIMIT = 40
 
 @dataclass
 class Board:
-    """One unit's board at run time.
+    """One group's board at run time.
 
     Attributes:
-        unit: The unit's ``military_units[]`` entry.
+        unit: The host unit's ``military_units[]`` entry.
         state: The board state; None until it was read back or posted.
         message_id: The board message.
         refreshed_at: When the last refresh ended (for REFRESH_COOLDOWN); None before the first.
@@ -83,14 +87,14 @@ class Board:
     stale: set[int] = field(default_factory=set)
 
     @property
-    def main_id(self) -> str:
-        """The board's unit id."""
+    def host_id(self) -> str:
+        """The host unit's id, which keys the board's buttons and title link."""
         return str(self.unit["id"])
 
     @property
-    def collaborators(self) -> list[str]:
-        """The unit's collaborator units, read from the config each time."""
-        return mt.collaborator_ids(self.unit)
+    def units(self) -> list[str]:
+        """Every unit of the group, the host included, in config order; read from the config each time."""
+        return mt.group_ids(self.unit)
 
 
 def client_translator(interaction: discord.Interaction) -> Translator:
@@ -117,7 +121,7 @@ class BoardButton(
     discord.ui.DynamicItem[discord.ui.Button],
     template=rf"{mt.CUSTOM_ID_PREFIX}:(?P<action>add|remove|refresh):(?P<mu>[a-f\d]{{24}})",
 ):
-    """A board button (Add player, Remove player, Refresh) of the board of unit ``mu``."""
+    """A board button (Add player, Remove player, Refresh) of the board whose host unit is ``mu``."""
 
     STYLES = {
         "add": ("➕", discord.ButtonStyle.success),
@@ -126,7 +130,7 @@ class BoardButton(
     }
 
     def __init__(self, action: str, mu_id: str, label: str | None = None):
-        """Build the ``action`` button (one of ACTIONS) of unit ``mu_id``'s board."""
+        """Build the ``action`` button (one of ACTIONS) of the board whose host unit is ``mu_id``."""
         emoji, style = self.STYLES[action]
         super().__init__(discord.ui.Button(
             custom_id=f"{mt.CUSTOM_ID_PREFIX}:{action}:{mu_id}", label=label, emoji=emoji, style=style,
@@ -153,24 +157,23 @@ def board_view(tr: Translator, mu_id: str) -> discord.ui.View:
 
 
 class AddModal(discord.ui.Modal):
-    """The Add form: the list, the in-game name, the day and (eco only) the collaborator unit."""
+    """The Add form: the list, the in-game name, the unit of the group the player joins and the day."""
 
-    def __init__(self, tr: Translator, mu_id: str, main_name: str, days: list, units: list[tuple[str, str, str]]):
+    def __init__(self, tr: Translator, mu_id: str, days: list, units: list[tuple[str, str, str]]):
         """Build the form.
 
         Args:
             tr: Translator of the member's Discord language.
-            mu_id: The board's unit.
-            main_name: The board's unit's in-game name.
+            mu_id: The board's host unit.
             days: The days to offer (`utils.mu_transfers.date_choices`).
-            units: ``(unit id, name, description)`` of the collaborator units; none shows a note instead of
-                the menu.
+            units: ``(unit id, in-game name, description)`` of the group's units (at least the host); the
+                first MAX_UNITS are offered.
         """
         super().__init__(title=tr("mu_transfers.modal.add_title")[:MODAL_TITLE_LIMIT], timeout=FORM_TIMEOUT)
         self.mu_id = mu_id
         self.kind_select = discord.ui.Select(options=[
-            discord.SelectOption(label=tr("mu_transfers.modal.kind_fight", unit=main_name)[:OPTION_LIMIT],
-                                 value=mt.FIGHT, emoji="⚔️"),
+            discord.SelectOption(label=tr("mu_transfers.modal.kind_fight")[:OPTION_LIMIT], value=mt.FIGHT,
+                                 emoji="⚔️"),
             discord.SelectOption(label=tr("mu_transfers.modal.kind_eco")[:OPTION_LIMIT], value=mt.ECO, emoji="🏭"),
         ])
         self.add_item(discord.ui.Label(text=tr("mu_transfers.modal.kind")[:LABEL_LIMIT], component=self.kind_select))
@@ -179,30 +182,23 @@ class AddModal(discord.ui.Modal):
         self.add_item(discord.ui.Label(text=tr("mu_transfers.modal.player")[:LABEL_LIMIT],
                                        description=tr("mu_transfers.modal.player_desc")[:DESCRIPTION_LIMIT],
                                        component=self.player))
+        self.unit_select = discord.ui.Select(options=[
+            discord.SelectOption(label=name[:OPTION_LIMIT], value=unit_id,
+                                 description=description[:DESCRIPTION_LIMIT])
+            for unit_id, name, description in units[:mt.MAX_UNITS]
+        ])
+        self.add_item(discord.ui.Label(text=tr("mu_transfers.modal.unit")[:LABEL_LIMIT],
+                                       description=tr("mu_transfers.modal.unit_desc")[:DESCRIPTION_LIMIT],
+                                       component=self.unit_select))
         self.day_select = discord.ui.Select(options=[
             discord.SelectOption(label=mt.day_label(tr, day)[:OPTION_LIMIT], value=day.strftime(mt.DATE_FORMAT))
             for day in days
         ])
         self.add_item(discord.ui.Label(text=tr("mu_transfers.modal.day")[:LABEL_LIMIT], component=self.day_select))
-        self.unit_select: discord.ui.Select | None = None
-        if units:
-            self.unit_select = discord.ui.Select(
-                options=[
-                    discord.SelectOption(label=name[:OPTION_LIMIT], value=unit_id,
-                                         description=description[:DESCRIPTION_LIMIT])
-                    for unit_id, name, description in units[:25]
-                ],
-                min_values=0, max_values=1, required=False,
-            )
-            self.add_item(discord.ui.Label(text=tr("mu_transfers.modal.unit")[:LABEL_LIMIT],
-                                           description=tr("mu_transfers.modal.unit_desc")[:DESCRIPTION_LIMIT],
-                                           component=self.unit_select))
-        else:
-            self.add_item(discord.ui.TextDisplay(tr("mu_transfers.modal.no_units")))
 
     async def on_submit(self, interaction: discord.Interaction):
         """Hand the answers to the job, which checks them."""
-        unit = self.unit_select.values[0] if self.unit_select and self.unit_select.values else None
+        unit = self.unit_select.values[0] if self.unit_select.values else None
         await _route(interaction, "handle_add", self.mu_id, self.kind_select.values[0], self.player.value,
                      self.day_select.values[0], unit)
 
@@ -231,9 +227,9 @@ class MuTransfersJob(commands.Cog):
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
-        # unit id -> its board
+        # host unit id -> its group's board
         self._boards: dict[str, Board] = {
-            str(unit["id"]): Board(unit) for unit in mt.board_units()
+            str(unit["id"]): Board(unit) for unit in mt.board_hosts()
         }
         self._player_names: dict[str, str] = {}
         self._mu_names: dict[str, str] = {}
@@ -277,7 +273,7 @@ class MuTransfersJob(commands.Cog):
                     if guild is not None:
                         await self._setup(guild, board)
                 except Exception:
-                    logger.exception("mu_transfers: could not set up the board of %s", board.main_id)
+                    logger.exception("mu_transfers: could not set up the board of %s", board.host_id)
             if any(board.state is None for board in self._boards.values()):
                 await asyncio.sleep(RETRY_DELAY)
 
@@ -289,15 +285,17 @@ class MuTransfersJob(commands.Cog):
             try:
                 channel = await guild.fetch_channel(int(thread_id))
             except discord.HTTPException:
-                logger.warning("mu_transfers: thread %s of %s not found", thread_id, board.main_id)
+                logger.warning("mu_transfers: thread %s of %s not found", thread_id, board.host_id)
                 return None
         return channel
 
     async def _setup(self, guild: discord.Guild, board: Board):
-        """Adopt the newest board in the thread (deleting older ones), or read the units and post a new one.
+        """Adopt the newest board in the thread (deleting older ones) and redraw it, or read the units and post a new one.
 
-        Leaves ``board.state`` None when the thread, its history or the units can't be read, so `_start`
-        tries again later and no second board is posted.
+        The adopted board is redrawn so a board from an older version (its link and its layout) is brought
+        up to date; a failed redraw is only logged, since the adopted message still carries the state. Leaves
+        ``board.state`` None when the thread, its history or the units can't be read, so `_start` tries again
+        later and no second board is posted.
         """
         channel = await self._channel(guild, board)
         if channel is None:
@@ -306,7 +304,7 @@ class MuTransfersJob(commands.Cog):
             found = [
                 (message.id, state) async for message in channel.history(limit=HISTORY_LIMIT)
                 if message.author.id == self.bot.user.id and message.embeds
-                for state in [mt.decode_state(message.embeds[0].url, board.main_id)] if state is not None
+                for state in [mt.decode_state(message.embeds[0].url, board.host_id)] if state is not None
             ]
         except discord.HTTPException:
             logger.warning("mu_transfers: could not read thread %s; retrying later", channel.id, exc_info=True)
@@ -316,14 +314,17 @@ class MuTransfersJob(commands.Cog):
                 # history is newest first
                 board.message_id, board.state = found[0]
                 board.stale.update(message_id for message_id, _ in found[1:])
-                await self._load_names(board.state)
+                await self._load_names(board.state, board.units)
                 await self._delete_stale(channel, board)
                 logger.info("mu_transfers: board of %s read back (%d players listed)",
-                            board.main_id, len(board.state.entries))
+                            board.host_id, len(board.state.entries))
+                if not await self._write(guild, board):
+                    logger.warning("mu_transfers: could not redraw the board of %s; it keeps its old look until "
+                                   "the next change", board.host_id)
                 return
-            state = mt.BoardState(main_id=board.main_id)
+            state = mt.BoardState(host_id=board.host_id)
             if await self._refresh_state(board, state) is None:
-                logger.warning("mu_transfers: could not read the units of %s; retrying later", board.main_id)
+                logger.warning("mu_transfers: could not read the units of %s; retrying later", board.host_id)
                 return
             board.state = state
             if not await self._write(guild, board):
@@ -357,7 +358,7 @@ class MuTransfersJob(commands.Cog):
             try:
                 await self._keep_last(guild, board)
             except Exception:
-                logger.exception("mu_transfers: could not check the position of the board of %s", board.main_id)
+                logger.exception("mu_transfers: could not check the position of the board of %s", board.host_id)
 
     @mu_transfers.before_loop
     async def before_mu_transfers(self):
@@ -394,11 +395,15 @@ class MuTransfersJob(commands.Cog):
                 self._game_config, self._game_config_at = game_config, now
         return self._game_config
 
-    async def _load_names(self, state: mt.BoardState):
-        """Fetch the names missing from the caches (players listed, units counted or named); best effort."""
+    async def _load_names(self, state: mt.BoardState, extra_units=()):
+        """Fetch the names missing from the caches; best effort.
+
+        Covers the players listed, the units counted or named by an entry, and ``extra_units`` (the group's
+        units, so one added to the group since the board was last written is shown by name too).
+        """
         players = [entry.player for entry in state.entries if entry.player not in self._player_names]
         named = {mu_id for entry in state.entries for mu_id in (entry.source, entry.dest) if mu_id}
-        units = [mu_id for mu_id in {*state.counts, *named} if mu_id not in self._mu_names]
+        units = [mu_id for mu_id in {*state.counts, *named, *extra_units} if mu_id not in self._mu_names]
         users, mus = await asyncio.gather(
             warera.users.get_many(players) if players else asyncio.sleep(0, {}),
             warera.mus.get_many(units) if units else asyncio.sleep(0, {}),
@@ -421,17 +426,16 @@ class MuTransfersJob(commands.Cog):
         - A crossed-out entry (the player missed their day at the previous refresh) is removed.
         - An entry whose day is before today is crossed out (shown struck through, left out of the free
           places, removed at the next refresh).
-        - The unit each player leaves follows their current membership: the board's unit or a collaborator
-          unit, else from outside (only once every one of those units was read).
+        - The unit each player leaves follows their current membership: a unit of the group, else from
+          outside (only once every unit of the group was read).
 
         Units that fail to load keep their last counts.
 
         Returns:
             ``(done, crossed, dropped)``: the player ids removed as done, crossed out now, and removed after
-            being crossed out; None when the board's unit couldn't be read (``state`` is then unchanged).
+            being crossed out; None when the host unit couldn't be read (``state`` is then unchanged).
         """
-        collaborators = board.collaborators
-        own_units = list(dict.fromkeys([board.main_id, *collaborators]))
+        own_units = board.units
         named = [mu_id for entry in state.entries for mu_id in (entry.source, entry.dest) if mu_id]
         unit_ids = list(dict.fromkeys([*own_units, *named]))
         players = list(dict.fromkeys(entry.player for entry in state.entries))
@@ -441,7 +445,7 @@ class MuTransfersJob(commands.Cog):
             warera.users.get_many(players) if players else asyncio.sleep(0, {}),
         )
         mus = mus or {}
-        if board.main_id not in mus:
+        if board.host_id not in mus:
             return None
         self._remember_names(users or {}, mus)
         members = {mu_id: {str(user_id) for user_id in mu.get("members") or []} for mu_id, mu in mus.items()}
@@ -456,7 +460,7 @@ class MuTransfersJob(commands.Cog):
         today = local_today()
         done, crossed, dropped, kept = [], [], [], []
         for entry in state.entries:
-            target = mt.destination(entry, board.main_id)
+            target = entry.dest
             if target in members and entry.player in members[target]:
                 done.append(entry.player)
                 continue
@@ -472,7 +476,7 @@ class MuTransfersJob(commands.Cog):
                 entry.crossed = True
                 crossed.append(entry.player)
             kept.append(entry)
-        # the board's unit and its collaborators first, then units only an entry still names
+        # the group's units first, then units only an entry still names
         still_named = {mu_id for entry in kept for mu_id in (entry.source, entry.dest) if mu_id}
         state.counts = {mu_id: count for mu_id, count in counts.items()
                         if mu_id in own_units or mu_id in still_named}
@@ -496,7 +500,7 @@ class MuTransfersJob(commands.Cog):
         try:
             return await self._write_board(guild, board, repost)
         except Exception:
-            logger.exception("mu_transfers: could not write the board of %s", board.main_id)
+            logger.exception("mu_transfers: could not write the board of %s", board.host_id)
             return False
 
     async def _write_board(self, guild: discord.Guild | None, board: Board, repost: bool) -> bool:
@@ -510,9 +514,8 @@ class MuTransfersJob(commands.Cog):
         if any(entry.player not in self._player_names for entry in board.state.entries):
             await self._load_names(board.state)
         tr = await get_translator(guild)
-        embed = mt.build_embed(tr, board.state, board.collaborators, self._player_names, self._mu_names,
-                               local_today())
-        view = board_view(tr, board.main_id)
+        embed = mt.build_embed(tr, board.state, board.units, self._player_names, self._mu_names, local_today())
+        view = board_view(tr, board.host_id)
         if board.message_id is not None and not repost:
             try:
                 if isinstance(channel, discord.Thread) and channel.archived and not channel.locked:
@@ -521,14 +524,14 @@ class MuTransfersJob(commands.Cog):
                 await self._delete_stale(channel, board)
                 return True
             except discord.NotFound:
-                logger.info("mu_transfers: board of %s was deleted; posting a new one", board.main_id)
+                logger.info("mu_transfers: board of %s was deleted; posting a new one", board.host_id)
             except discord.HTTPException:
-                logger.warning("mu_transfers: could not edit the board of %s", board.main_id, exc_info=True)
+                logger.warning("mu_transfers: could not edit the board of %s", board.host_id, exc_info=True)
                 return False
         try:
             message = await channel.send(embed=embed, view=view, allowed_mentions=discord.AllowedMentions.none())
         except discord.HTTPException:
-            logger.warning("mu_transfers: could not post the board of %s", board.main_id, exc_info=True)
+            logger.warning("mu_transfers: could not post the board of %s", board.host_id, exc_info=True)
             return False
         if board.message_id is not None and board.message_id != message.id:
             board.stale.add(board.message_id)
@@ -541,7 +544,7 @@ class MuTransfersJob(commands.Cog):
     # ------------------------------------------------------------------
 
     def _board(self, mu_id: str) -> Board | None:
-        """The ready board of unit ``mu_id``, or None."""
+        """The ready board whose host unit is ``mu_id``, or None."""
         board = self._boards.get(str(mu_id))
         return board if board is not None and board.state is not None else None
 
@@ -563,14 +566,11 @@ class MuTransfersJob(commands.Cog):
             await interaction.response.send_message(tr("mu_transfers.reply.not_ready"), ephemeral=True)
             return
         if not is_developer(interaction.user) and self._recently_denied(interaction.user.id):
-            await interaction.response.send_message(
-                tr("mu_transfers.reply.not_leader", unit=self._mu_names.get(board.main_id, board.main_id)),
-                ephemeral=True)
+            await interaction.response.send_message(tr("mu_transfers.reply.not_leader"), ephemeral=True)
             return
         if action == "refresh":
             await self._refresh(interaction, board)
             return
-        main_name = self._mu_names.get(board.main_id, board.main_id)
         if action == "add":
             if len(board.state.entries) >= mt.MAX_ENTRIES:
                 await interaction.response.send_message(tr("mu_transfers.reply.full", max=mt.MAX_ENTRIES),
@@ -580,10 +580,10 @@ class MuTransfersJob(commands.Cog):
                 (unit_id, self._mu_names.get(unit_id, unit_id),
                  tr("mu_transfers.modal.unit_option", count=mt.count_text(board.state.counts.get(unit_id)),
                     free=mt.signed(mt.free_after(board.state, unit_id))))
-                for unit_id in board.collaborators
+                for unit_id in board.units
             ]
             days = mt.date_choices(local_today())
-            await interaction.response.send_modal(AddModal(tr, board.main_id, main_name, days, units))
+            await interaction.response.send_modal(AddModal(tr, board.host_id, days, units))
             return
         if not board.state.entries:
             await interaction.response.send_message(tr("mu_transfers.reply.nothing_to_remove"), ephemeral=True)
@@ -591,34 +591,39 @@ class MuTransfersJob(commands.Cog):
         options = [
             (entry.player, tr("mu_transfers.modal.remove_option",
                               player=self._player_names.get(entry.player, entry.player),
-                              list=tr(f"mu_transfers.list.{entry.kind}"), day=mt.day_label(tr, entry.day)))
+                              list=tr(f"mu_transfers.list.{entry.kind}"),
+                              unit=self._mu_names.get(entry.dest, entry.dest or "?"),
+                              day=mt.day_label(tr, entry.day)))
             for entry in board.state.entries
         ]
-        await interaction.response.send_modal(RemoveModal(tr, board.main_id, options))
+        await interaction.response.send_modal(RemoveModal(tr, board.host_id, options))
 
     async def _check_leader(self, interaction: discord.Interaction, tr: Translator, board: Board) -> bool:
         """Whether the member may use the board's buttons; sends the refusal when not.
 
         Developers always may. Anyone else must be linked to a WarEra player in the bot's ``users`` table (only
-        read) who owns the unit or commands it in the game. The interaction must already be deferred.
+        read) who owns or commands, in the game, any unit of the board's group (read in one call). When some
+        unit could not be read and none of those read lets the member in, the answer is an API error, not a
+        refusal, so a failed read never holds a real leader back for DENIED_TTL. The interaction must
+        already be deferred.
         """
         if is_developer(interaction.user):
             return True
-        unit = self._mu_names.get(board.main_id, board.main_id)
         api_id = await asyncio.to_thread(db.find_api_id_by_discord_id, interaction.user.id)
         if not api_id:
             await interaction.followup.send(tr("mu_transfers.reply.not_registered"), ephemeral=True)
             return False
-        mu = await warera.mus.get(board.main_id)
-        if mu is None:
+        units = board.units
+        mus = await warera.mus.get_many(units) or {}
+        if any(is_unit_commander(mus.get(mu_id), api_id) for mu_id in units if mus.get(mu_id)):
+            self._denied.pop(interaction.user.id, None)
+            return True
+        if any(not mus.get(mu_id) for mu_id in units):
             await interaction.followup.send(tr("mu_transfers.reply.api_error"), ephemeral=True)
             return False
-        if not is_unit_commander(mu, api_id):
-            self._denied[interaction.user.id] = datetime.now(timezone.utc)
-            await interaction.followup.send(tr("mu_transfers.reply.not_leader", unit=unit), ephemeral=True)
-            return False
-        self._denied.pop(interaction.user.id, None)
-        return True
+        self._denied[interaction.user.id] = datetime.now(timezone.utc)
+        await interaction.followup.send(tr("mu_transfers.reply.not_leader"), ephemeral=True)
+        return False
 
     @staticmethod
     async def _translator(interaction: discord.Interaction) -> Translator:
@@ -657,8 +662,9 @@ class MuTransfersJob(commands.Cog):
                    day_text: str, unit_id: str | None):
         """`handle_add` once the form was acknowledged.
 
-        Any player may be added. A fight player already in the board's unit, or an eco player already in the
-        chosen collaborator unit, is refused; a full unit is not (the move waits for a place).
+        Any player may be added, to either list, into any unit of the group. A player already listed, or
+        already in the chosen unit, is refused; a full unit is not (the move waits for a place). A move that
+        would make the board's link longer than Discord allows is refused too.
         """
 
         async def reply(key: str, **kwargs):
@@ -676,7 +682,7 @@ class MuTransfersJob(commands.Cog):
         if kind not in mt.LISTS or not name or day is None:
             await reply("bad_form")
             return
-        if kind == mt.ECO and not unit_id:
+        if not unit_id:
             await reply("unit_required")
             return
         user = await warera.users.find_by_name(name)
@@ -690,32 +696,35 @@ class MuTransfersJob(commands.Cog):
             return
         player = discord.utils.escape_markdown(user.get("username") or name)
         current = str(user.get("mu") or "")
+        unit = discord.utils.escape_markdown(self._mu_names.get(unit_id, unit_id))
         async with self._lock:
             state = board.state
-            own_units = [board.main_id, *board.collaborators]
+            own_units = board.units
             if any(entry.player == player_id for entry in state.entries):
                 await reply("already_listed", player=player)
                 return
             if len(state.entries) >= mt.MAX_ENTRIES:
                 await reply("full", max=mt.MAX_ENTRIES)
                 return
-            target = board.main_id if kind == mt.FIGHT else unit_id
-            if kind == mt.ECO and unit_id not in board.collaborators:
+            if unit_id not in own_units:
                 await reply("bad_unit")
                 return
-            if current == target:
-                await reply("already_member", player=player,
-                            unit=discord.utils.escape_markdown(self._mu_names.get(target, target)))
+            if current == unit_id:
+                await reply("already_member", player=player, unit=unit)
                 return
-            entry = mt.Entry(player_id, kind, day, source=current if current in own_units else None,
-                             dest=unit_id if kind == mt.ECO else None)
-            self._player_names[player_id] = user.get("username") or name
+            entry = mt.Entry(player_id, kind, day, source=current if current in own_units else None, dest=unit_id)
             state.entries.append(entry)
+            if len(mt.board_url(state)) > mt.URL_LIMIT:
+                state.entries.remove(entry)
+                await reply("too_long")
+                return
+            self._player_names[player_id] = user.get("username") or name
             if not await self._write(interaction.guild, board):
                 state.entries.remove(entry)
                 await reply("write_failed")
                 return
-        await reply("added", player=player, list=tr(f"mu_transfers.list.{kind}"), day=mt.day_label(tr, day))
+        await reply("added", player=player, list=tr(f"mu_transfers.list.{kind}"), unit=unit,
+                    day=mt.day_label(tr, day))
 
     async def handle_remove(self, interaction: discord.Interaction, mu_id: str, player_id: str):
         """The Remove form was sent: check the member, then drop the player's move."""
@@ -768,7 +777,7 @@ class MuTransfersJob(commands.Cog):
                 await interaction.followup.send(tr("mu_transfers.reply.just_refreshed"), ephemeral=True)
                 return
             # a copy, so a failed board write leaves the state as the board shows it
-            state = mt.decode_state(mt.board_url(board.state), board.main_id)
+            state = mt.decode_state(mt.board_url(board.state), board.host_id)
             result = await self._refresh_state(board, state) if state is not None else None
             if result is None:
                 await interaction.followup.send(tr("mu_transfers.reply.api_error"), ephemeral=True)
