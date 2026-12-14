@@ -128,15 +128,17 @@ class Endpoint:
         log_failure(procedure, error)
         return items if partial and pages_read else None
 
-    async def _collect_since(self, procedure, input, created_after):
+    async def _collect_since(self, procedure, input, created_after, max_items=None):
         """Items created at or after `created_after` (ISO string) from a newest-first listing; None if any page fails.
 
-        Paging stops at the first older item, so a partial list never hides items.
+        Paging stops at the first older item, so a partial list never hides items. With `max_items`, paging
+        also stops once that many items were read; the result then holds at least `max_items` items only
+        when the cap cut the listing short before reaching `created_after`.
         """
         def reached_older(page_items):
             return any(str(item.get('createdAt') or '') < created_after for item in page_items)
 
-        items, error, _ = await self._pages(procedure, input, stop_page=reached_older)
+        items, error, _ = await self._pages(procedure, input, stop_page=reached_older, max_items=max_items)
         if error is not None:
             log_failure(procedure, error)
             return None

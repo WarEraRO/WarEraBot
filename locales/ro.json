@@ -559,6 +559,10 @@
                 "name": "/loot_targets battle [military_unit]",
                 "desc": "Previzualizare live a pool-urilor de loot ale unei bătălii (cu sugestii sau un link): pool-ul rundei curente și pool-ul întregii bătălii, arătate împreună pentru că un jucător concurează pentru amândouă în același timp. Itemele din pool se dau după locul în clasamentul combinat de damage al ambelor tabere, cel mai valoros locului 1. Pentru fiecare membru al unităților militare configurate (sau al `military_unit`) care a lovit în bătălie, în fiecare pool: locul, damage-ul și itemul pe care l-ar primi acum, damage-ul pentru locul următor și damage-ul până la cel mai apropiat loc cu o raritate mai bună (🤝 când îl ține un coleg). Arată și câți jucători de sub ei ar trebui să-i depășească până să coboare la o raritate mai slabă, cu damage-ul necesar fiecăruia, plus damage-ul necesar pentru fiecare raritate. E o imagine de moment: pool-ul crește și locurile se schimbă. Răspunsul e postat în canal; nimeni nu primește mențiune."
             },
+            "battle_spend": {
+                "name": "/battle_spend battle [side]",
+                "desc": "Fluxul de bani al trezoreriei în jurul unei bătălii (link sau id). Arată bounty-ul încasat pe tabăra României (sau pe `side`), grupat după cetățenia actuală a luptătorilor, cu numărul celor plătiți (țările sub 50 sunt doar numărate, cu jucătorii lor, pe un singur rând); banii primiți de trezoreria României prin transferuri de la alte țări cât a durat bătălia, pe expeditori; donațiile jucătorilor români către trezorerie în același interval; și balanța finală (transferuri + donații − bounty). API-ul nu arată cine a finanțat un bounty, așa că se presupune că trezoreria României a plătit bounty-ul taberei alese. Balanța compară fluxurile de bani pe durata bătăliei; nu e profitul acelei bătălii. Plata din contracte pe tabără e afișată separat, pentru că nu vine din trezorerie. Rezultatele se păstrează 1 oră (2 minute cât bătălia e activă). Răspunsul e postat în canal; nimeni nu primește mențiune."
+            },
             "promotions": {
                 "name": "/promotions",
                 "desc": "Verifică dacă membrii noi pot fi promovați. Arată Candidați la promovare, Probleme de luptă, Inactivi și Probleme de date — butoanele de filtrare comută între categorii."
@@ -1053,6 +1057,41 @@
         "tournament_over_cap": "⚠️ Peste limita de raritate (loviturile sunt refuzate): {names}",
         "leaders_title": "🎖️ Lideri",
         "leaders": "Proprietar și comandanți online în ultimele 24h: **{online}**/{total}"
+    },
+    "battle_spend": {
+        "invalid_battle": "Bătălie necunoscută. Lipește linkul sau id-ul bătăliei.",
+        "error": {
+            "fetch_failed": "Nu am putut citi bătălia, țările, clasamentul de bani sau registrul trezoreriei României. Încearcă din nou mai târziu.",
+            "tournament": "Bătăliile de turneu nu au țări pe tabere, deci nu există bounty plătit din trezorerie.",
+            "not_a_side": "România nu e tabără în această bătălie. Alege cu opțiunea `side` tabăra al cărei bounty l-a plătit România."
+        },
+        "title": "💸 Cheltuieli în bătălie",
+        "side": "Tabăra: {side} · {country}",
+        "window": "Interval: {start} → {end}",
+        "window_active": "Interval: {start} → acum (bătălia e încă activă: cifre de până acum)",
+        "bounty_rate": "Bounty: {rate} la 1k damage",
+        "bounty_pool": "Rămas în pool: {pool}",
+        "no_bounty": "Nu s-a pus bounty pe această tabără.",
+        "assumption": "Se presupune că trezoreria României a plătit bounty-ul acestei tabere (API-ul nu arată cine l-a finanțat).",
+        "bounty_title": "🎯 Bounty încasat de luptători, pe țări",
+        "bounty_total": "Total: **{total}** · 👤 {fighters}",
+        "country_line": "{country} — {amount} · 👤 {fighters}",
+        "small_countries": "Sub {limit} fiecare: țări: {countries} · 👤 {fighters}",
+        "no_bounty_paid": "Nimeni nu a încasat bounty pe această tabără.",
+        "contract_note": "Plată din contracte pe această tabără (nu din trezorerie): {amount}",
+        "transfers_title": "🔁 Transferuri primite",
+        "transfers_total": "Total: **{total}** · transferuri: {count}",
+        "sender_line": "{country} — {amount}",
+        "donations_title": "💝 Donații de la jucătorii români",
+        "donations_total": "Total: **{total}** · donații: {count} · donatori: {donors}",
+        "balance_title": "⚖️ Balanță finală",
+        "balance_line": "Transferuri {transfers} + donații {donations} − bounty {bounty} = **{balance}**",
+        "balance_note": "Flux de bani în timpul bătăliei, nu profitul ei: banii trimiși înainte de start și bounty-urile altor bătălii nu sunt potriviți.",
+        "warnings_title": "⚠️ Date incomplete",
+        "warning_unread": "Luptători plătiți al căror bounty nu a putut fi citit: {count}. Totalurile nu îi includ.",
+        "warning_unloaded": "Luptători a căror cetățenie nu a putut fi citită: {count}. Apar la {unknown}.",
+        "warning_ledger": "Registrul trezoreriei e prea lung pentru a ajunge la începutul bătăliei: transferurile și donațiile nu includ partea cea mai veche a intervalului.",
+        "footer": "Luptători grupați după cetățenia actuală · un luptător plătit pe ambele tabere e numărat aproximativ"
     },
     "loot_targets": {
         "invalid_battle": "Bătălie necunoscută. Alege una din listă sau lipește linkul bătăliei.",
@@ -1752,6 +1791,13 @@
         "mu_readiness": {
             "description": "Lista comandantului pentru o unitate militară: HQ, ordine, poziții, contract, pastile, ajutor, echipament.",
             "params": {"military_unit": "Unitatea militară (una dintre cele configurate pe acest server)"}
+        },
+        "battle_spend": {
+            "description": "Bounty-ul plătit de România într-o bătălie, pe țări, cu transferuri, donații și balanță.",
+            "params": {
+                "battle": "Linkul sau id-ul bătăliei",
+                "side": "Tabăra al cărei bounty se numără (implicit: tabăra României)"
+            }
         },
         "loot_targets": {
             "description": "Itemele din pool-ul rundei și al bătăliei pentru membrii MU și damage-ul pentru unele mai bune.",

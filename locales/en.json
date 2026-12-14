@@ -556,6 +556,10 @@
                 "name": "/loot_targets battle [military_unit]",
                 "desc": "Live preview of a battle's loot pools (autocomplete, or a link): the current round's pool and the whole battle's pool, shown together because a player competes for both at once. Pool items go by rank in the combined damage ranking of both sides, the most valuable to rank 1. For every member of the configured military units (or of `military_unit`) who hit the battle, in each pool: rank, damage and the item they would get now, the damage to pass the next rank, and the damage to reach the closest rank holding a better rarity (🤝 when a teammate holds it). It also shows how many players below would have to pass them before they drop to a lower rarity, with the damage each one needs, and the damage needed for each rarity. A snapshot: the pool grows and ranks move. The reply is posted in the channel; nobody is pinged."
             },
+            "battle_spend": {
+                "name": "/battle_spend battle [side]",
+                "desc": "Treasury cash flow around one battle (a link or id). Shows the bounty collected on Romania's side (or on `side`), grouped by the fighters' current citizenship with how many were paid (countries under 50 are only counted, with their players, on one line); the money Romania's treasury received from other countries' transfers while the battle ran, by sender; the donations Romanian players made to the treasury in the same window; and the final balance (transfers + donations − bounty). The API doesn't record who funded a bounty, so the command assumes Romania's treasury paid the chosen side's. The balance compares cash flows over the battle's duration; it is not a profit for that battle. Contract pay on the side is shown apart, because it doesn't come from the treasury. Results are cached for 1 hour (2 minutes while the battle is active). The reply is posted in the channel; nobody is pinged."
+            },
             "promotions": {
                 "name": "/promotions",
                 "desc": "Check newbie members for promotion eligibility. Shows Promotion Candidates, Fight Issues, Inactive, and Data Issues — filter buttons on the result view switch between categories."
@@ -1049,6 +1053,41 @@
         "tournament_over_cap": "⚠️ Above the rarity cap (hits are refused): {names}",
         "leaders_title": "🎖️ Leaders",
         "leaders": "Owner and commanders online in the last 24h: **{online}**/{total}"
+    },
+    "battle_spend": {
+        "invalid_battle": "Unknown battle. Paste a battle link or id.",
+        "error": {
+            "fetch_failed": "Could not read the battle, the countries, its money ranking or Romania's treasury ledger. Try again later.",
+            "tournament": "Tournament battles have no country sides, so there is no treasury bounty to report.",
+            "not_a_side": "Romania is not a side in this battle. Pick the side whose bounty Romania paid with the `side` option."
+        },
+        "title": "💸 Battle spend",
+        "side": "Side: {side} · {country}",
+        "window": "Window: {start} → {end}",
+        "window_active": "Window: {start} → now (the battle is still active: figures so far)",
+        "bounty_rate": "Bounty: {rate} per 1k damage",
+        "bounty_pool": "Pool left: {pool}",
+        "no_bounty": "No bounty was posted on this side.",
+        "assumption": "Assumes Romania's treasury paid this side's bounty (the API doesn't say who funded it).",
+        "bounty_title": "🎯 Bounty collected by fighters, per country",
+        "bounty_total": "Total: **{total}** · 👤 {fighters}",
+        "country_line": "{country} — {amount} · 👤 {fighters}",
+        "small_countries": "Under {limit} each: {countries} countries · 👤 {fighters}",
+        "no_bounty_paid": "Nobody collected bounty on this side.",
+        "contract_note": "Contract pay on this side (not from the treasury): {amount}",
+        "transfers_title": "🔁 Transfers received",
+        "transfers_total": "Total: **{total}** · transfers: {count}",
+        "sender_line": "{country} — {amount}",
+        "donations_title": "💝 Donations from Romanian players",
+        "donations_total": "Total: **{total}** · donations: {count} · donors: {donors}",
+        "balance_title": "⚖️ Final balance",
+        "balance_line": "Transfers {transfers} + donations {donations} − bounty {bounty} = **{balance}**",
+        "balance_note": "Cash flow during the battle, not a profit for this battle: money sent before it started and bounties of other battles are not matched.",
+        "warnings_title": "⚠️ Incomplete data",
+        "warning_unread": "Paid fighters whose bounty could not be read: {count}. The totals leave them out.",
+        "warning_unloaded": "Fighters whose citizenship could not be read: {count}. They are listed under {unknown}.",
+        "warning_ledger": "The treasury ledger is too long to read back to the battle's start: transfers and donations miss the oldest part of the window.",
+        "footer": "Fighters grouped by current citizenship · a fighter paid on both sides is counted approximately"
     },
     "loot_targets": {
         "invalid_battle": "Unknown battle. Pick one from the list or paste a battle link.",
