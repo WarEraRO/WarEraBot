@@ -70,11 +70,12 @@ class Endpoint:
             return None
         return data if _accept(data, kind, allow_empty) else None
 
-    async def _get_keyed(self, procedure, keys, make_input, *, kind=dict, expected=(NotFoundError,)):
+    async def _get_keyed(self, procedure, keys, make_input, *, kind=dict, expected=(NotFoundError,), allow_empty=False):
         """Batched calls of `procedure`, one per distinct key: {key: data} for the calls that resolved.
 
-        `make_input(key)` builds each call's input. A failed call, or a result that is empty or not a
-        `kind`, leaves its key out, so callers can't tell "missing" from "failed", as before.
+        `make_input(key)` builds each call's input. A failed call, or a result that is not a `kind` or is
+        empty (kept with `allow_empty`), leaves its key out, so callers can't tell "missing" from "failed",
+        as before; with `allow_empty` an empty result is kept, so a missing key means a failed call.
         """
         keys = list(dict.fromkeys(keys))
         if not keys:
@@ -85,7 +86,7 @@ class Endpoint:
         for key, value in zip(keys, values):
             if isinstance(value, WarEraAPIError):
                 failures.append(value)
-            elif _accept(value, kind, False):
+            elif _accept(value, kind, allow_empty):
                 result[key] = value
         unexpected = [e for e in failures if not isinstance(e, expected) or isinstance(e, ProcedureNotFoundError)]
         if unexpected:

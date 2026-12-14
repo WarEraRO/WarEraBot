@@ -5,19 +5,25 @@ ready-to-paste articles as .html files (utils.htmlify, WarEra's article format) 
 the government's articles of 2026-10-05 (weekly) and 2026-10-06 ("TOP LUNA SEPTEMBRIE", monthly; the monthly report
 has no diaspora article, user decision 2026-11-04):
 
-- the Romania top (Romanian citizens only): the top DAMAGE_TOP damage dealers and the top DONATION_TOP donors to
-  Romania, each one numbered list whatever the level (no level brackets since 2026-11-30: Prestige is being
-  removed, user decision), the "Built Different" fighter who donated the most, Romanian MUs by their Romanian
-  members' damage, the period's top bounty earners, the richest citizens and every citizen who has prestiged;
+- the Romania top (Romanian citizens only, players only since 2026-12-14): the top DAMAGE_TOP damage dealers and
+  the top DONATION_TOP donors to Romania per level bracket (brackets back since 2026-12-14, extended to level 70
+  for Mastery; user decisions), the "Built Different" fighter who donated the most, the period's top bounty
+  earners, the richest citizens, the most profitable companies of the citizens, every citizen past level 50
+  (Mastery replaced Prestige on 2026-12-06) and, weekly only, the players on a league podium (1st-3rd of their
+  weekly damage league group);
 - the diaspora top: Romanians who are not Romanian citizens, i.e. the server's Citizen/Newbie members and the
-  members of the configured MUs with another citizenship, with the same sections except donations, the configured
-  MUs by their diaspora members' damage, and each player's citizenship next to their name.
+  members of the configured MUs with another citizenship, with the same sections except Built Different, each
+  player's citizenship next to their name;
+- the MU top (weekly only): the configured MUs (config.json military_units; other MUs are left out, user decision
+  2026-12-14), Romanian and diaspora together: their league division and members, the week's damage, bounty and
+  mercenary contract earnings, their league standing (promotion or demotion) and the league money of their best
+  paid members.
 
 Weekly damage and wealth come from Romania's pages of the weeklyUserDamages and userWealth rankings
-(ranking.getRankingPage), the diaspora's from their users' `rankings`, read before the battle sync. The API has no monthly damage or bounty ranking, so the
-monthly article sums every battle that ended in the month (battleRanking damage per player, and per MU for the
-MU section, so damage counts for the MU the player was in when fighting; user decisions 2026-11-04), and both
-reports read bounty per ended battle (money ranking, then the earners' loot summaries).
+(ranking.getRankingPage), the diaspora's from their users' `rankings`, read before the battle sync, like every
+league and MU value (the reset at Monday 00:00 UTC clears them). The API has no monthly damage or bounty ranking, so
+the monthly article sums every battle that ended in the month (battleRanking damage per player; user decision
+2026-11-04), and both reports read bounty per ended battle (money ranking, then the earners' loot summaries).
 A tracker reads newly ended battles every 15 minutes into an in-memory cache, so a report only fetches what is
 left; after a restart the tracker catches up, or the report reads the rest itself.
 """
@@ -52,14 +58,51 @@ COUNTRY_NAME = "Romania"
 ARTICLE_LANGUAGE = "ro"
 USER_URL = "https://app.warera.io/user/{}"
 MU_URL = "https://app.warera.io/mu/{}"
-# damage and donations are each one numbered top over every level (user decisions 2026-11-30, replacing the
-# 2026-10-05 article's top 5 damage / top 3 donations per level bracket now that Prestige is being removed)
-DAMAGE_TOP = 30
-DONATION_TOP = 10
+# damage and donations: the top DAMAGE_TOP / DONATION_TOP of each level bracket, as in the 2026-10-05 article
+DAMAGE_TOP = 5
+DONATION_TOP = 3
 BOUNTY_TOP = 10
 WEALTH_TOP = 10
-# one bracket holding every level: every top is level-free (missing_that_matter takes brackets)
+COMPANY_TOP = 10
+# the MU article's league money shows this many best-paid members of each MU
+MU_LEAGUE_MEMBERS_TOP = 3
+# (first level, last level or None for no cap, bracket label key): the 2026-10-05 article's brackets (it wrote "45+"
+# after "41-45", read as 46+ so that no level is in two brackets), with the last one split into 46-50, 51-60 and
+# 61-70 for the Mastery levels (user decision 2026-12-14; 70 is the maximum level since v0.28.6)
+DAMAGE_BRACKETS = (
+    (6, 15, "wannabes"),
+    (16, 20, "sweaty_beginners"),
+    (21, 25, "tryhards"),
+    (26, 30, "damage_addicts"),
+    (31, 35, "certified_menaces"),
+    (36, 40, "no_grass_touched"),
+    (41, 45, "war_machines"),
+    (46, 50, "nuclear_arsenal"),
+    (51, 60, "mastery_grinders"),
+    (61, 70, "final_bosses"),
+)
+DONATION_BRACKETS = (
+    (1, 15, "pocket_money"),
+    (16, 30, "tax_evaders"),
+    (31, 40, "big_spenders"),
+    (41, 50, "sugar_daddies"),
+    (51, 60, "central_bankers"),
+    (61, 70, "oligarchs"),
+)
+# one bracket holding every level, for the tops without level brackets (missing_that_matter takes brackets)
 ALL_LEVELS = ((0, None, None),)
+# levels past this one give Mastery points instead of skill points (v0.28.6, 2026-12-06)
+MASTERY_START_LEVEL = 50
+# podium places of a weekly league group shown in the articles, and their label keys (gov_weekly_ranking.podium_places)
+PODIUM_PLACES = 3
+PODIUM_PLACE_KEYS = ("first", "second", "third")
+# MU league divisions, 0-based from the lowest (muLeague.getMuLeague rows[].division, mu.leagueDivision)
+MU_DIVISIONS = tuple(
+    f"{tier} {step}" for tier in ("Bronze", "Silver", "Gold", "Platinum", "Diamond") for step in ("III", "II", "I")
+) + ("Master",)
+# rankingSnapshot.getHistory range read for the MU article's weekly deltas: the base day is up to 7 days back,
+# the edge of "7d", so a longer range costs nothing more and can't miss it
+HISTORY_RANGE = "30d"
 
 BATTLES_PER_STEP = 30
 # battles last at most ~1 day and are listed newest-created first, so a battle that ended in a window was
@@ -84,6 +127,7 @@ TRACKER_STEPS = 2
 # article's own namespace
 WEEKLY_TEXTS = "gov_weekly_ranking"
 MONTHLY_TEXTS = "gov_monthly_ranking"
+MU_TEXTS = "gov_mu_ranking"
 
 
 def _iso(value: datetime) -> str:
@@ -276,15 +320,6 @@ def user_ranking_values(users: dict[str, dict], ranking_type: str) -> dict[str, 
     }
 
 
-def ranking_mus(ranking: dict, country_id: str) -> dict[str, str]:
-    """{user id: MU id} of a user ranking's items whose country is `country_id` and that carry an MU."""
-    return {
-        item["user"]: item["mu"]
-        for item in ranking.get("items") or []
-        if item.get("country") == country_id and item.get("user") and item.get("mu")
-    }
-
-
 def donation_totals(transactions: list[dict], country_id: str, since: datetime) -> dict[str, float]:
     """{donor user id: total donated} for the donations to `country_id` created at or after `since`."""
     since_iso = _iso(since)
@@ -321,89 +356,141 @@ def built_different(donations: dict[str, float], users: dict[str, dict]) -> tupl
     return candidates[0] if candidates else None
 
 
-def mu_totals(
-    damages: dict[str, float],
-    user_mus: dict[str, str],
-    users: dict[str, dict],
-    country_id: str,
-) -> dict[str, tuple[float, int]]:
-    """{MU id: (summed damage, members counted)} over the loaded Romanian citizens with damage this week.
+def mastery_list(users: dict[str, dict], people: set[str]) -> list[tuple[str, int, int]]:
+    """(user id, level, Mastery points) of every loaded player in `people` past MASTERY_START_LEVEL.
 
-    Players who failed to load are left out: their citizenship is unknown.
+    Mastery replaced Prestige on 2026-12-06: every level past 50 gives one Mastery point, and the frozen
+    leveling.prestigeLevel no longer counts. Highest level first, then the most XP (leveling.xp), then the user id.
     """
-    totals: dict[str, tuple[float, int]] = {}
-    for user_id, damage in damages.items():
-        user = users.get(user_id)
-        mu_id = user_mus.get(user_id)
-        if damage <= 0 or not mu_id or user is None or user.get("country") != country_id:
-            continue
-        total, members = totals.get(mu_id, (0, 0))
-        totals[mu_id] = (total + damage, members + 1)
-    return totals
-
-
-def top_mus(
-    totals: dict[str, tuple[float, int]],
-    mus: dict[str, dict],
-    country_id: str,
-) -> list[tuple[str, float, int]]:
-    """(MU id, damage, members) of the Romanian MUs (mu.country) in `totals`, most damage first."""
-    entries = [
-        (mu_id, total, members) for mu_id, (total, members) in totals.items()
-        if (mus.get(mu_id) or {}).get("country") == country_id
-    ]
-    entries.sort(key=lambda entry: (-entry[1], entry[0]))
-    return entries
-
-
-def unit_totals(mus: dict[str, dict], damages: dict[str, float], people: set[str]) -> list[tuple[str, float, int]]:
-    """(MU id, damage, members) of the given MUs, summed over their members in `people`; most damage first.
-
-    Membership is the MU's current members list; MUs whose counted members did no damage are left out.
-    """
-    entries = []
-    for mu_id, mu in mus.items():
-        counted = [
-            damages[user_id] for user_id in {str(member) for member in mu.get("members") or []}
-            if user_id in people and damages.get(user_id, 0) > 0
-        ]
-        if counted:
-            entries.append((mu_id, sum(counted), len(counted)))
-    entries.sort(key=lambda entry: (-entry[1], entry[0]))
-    return entries
-
-
-def battle_mu_top(
-    mu_damage: dict[str, float],
-    mus: dict[str, dict],
-    members: dict[str, int],
-    country_id: str,
-) -> list[tuple[str, float, int]]:
-    """(MU id, damage, members) of the loaded MUs of `country_id` (mu.country) with battle damage, most damage first.
-
-    `mu_damage` is the period's damage per MU summed from the battles' MU rankings: every member's damage counts,
-    for the MU they were in when they fought (user decision 2026-11-04). `members` gives the count shown next to
-    each MU (MUs missing from it show 0).
-    """
-    entries = [
-        (mu_id, damage, members.get(mu_id, 0)) for mu_id, damage in mu_damage.items()
-        if damage > 0 and (mus.get(mu_id) or {}).get("country") == country_id
-    ]
-    entries.sort(key=lambda entry: (-entry[1], entry[0]))
-    return entries
-
-
-def prestige_list(users: dict[str, dict], people: set[str]) -> list[tuple[str, int, int]]:
-    """(user id, prestige count, level) of every loaded player in `people` who has prestiged; most prestige, then level."""
     entries = []
     for user_id in people:
         user = users.get(user_id)
-        prestige = ((user or {}).get("leveling") or {}).get("prestigeLevel") or 0
         level = user_level(user)
-        if prestige > 0 and level is not None:
-            entries.append((user_id, prestige, level))
-    entries.sort(key=lambda entry: (-entry[1], -entry[2], entry[0]))
+        if level is not None and level > MASTERY_START_LEVEL:
+            xp = (user.get("leveling") or {}).get("xp") or 0
+            entries.append((user_id, level, level - MASTERY_START_LEVEL, xp))
+    entries.sort(key=lambda entry: (-entry[1], -entry[3], entry[0]))
+    return [(user_id, level, points) for user_id, level, points, _ in entries]
+
+
+def league_podium(boards: dict[str, dict], people: set[str]) -> dict[int, list[tuple[str, float, float]]]:
+    """{place: [(user id, points, prize money)]} of the players in `people` on a weekly league podium.
+
+    `boards` are league.getUserLeague boards (any keys). A player counts once, from any board that lists them,
+    when their rank is 1 to PODIUM_PLACES, they are eligible and they scored points; the prize is the place's
+    placeRewards money (0 when unknown). Every place is present, each listing the most points first.
+    """
+    found: dict[str, tuple[int, float, float]] = {}
+    for board in boards.values():
+        rewards = board.get("placeRewards") or []
+        for row in board.get("rows") or []:
+            user_id, rank, points = row.get("user"), row.get("rank"), row.get("points") or 0
+            if (
+                user_id not in people or not isinstance(rank, int) or not 1 <= rank <= PODIUM_PLACES
+                or not row.get("isEligible") or points <= 0
+            ):
+                continue
+            reward = rewards[rank - 1] if rank <= len(rewards) else None
+            found[user_id] = (rank, points, (reward or {}).get("money") or 0)
+    podium: dict[int, list[tuple[str, float, float]]] = {place: [] for place in range(1, PODIUM_PLACES + 1)}
+    for user_id, (rank, points, money) in found.items():
+        podium[rank].append((user_id, points, money))
+    for entries in podium.values():
+        entries.sort(key=lambda entry: (-entry[1], entry[0]))
+    return podium
+
+
+def unread_league_players(boards: dict[str, dict], candidates: set[str]) -> int:
+    """How many `candidates` have no board in `boards` (keyed by user id) and appear in no loaded board's rows."""
+    listed = {row.get("user") for board in boards.values() for row in board.get("rows") or []}
+    return sum(1 for user_id in candidates if user_id not in boards and user_id not in listed)
+
+
+def company_profits(
+    rosters: dict[str, dict],
+    owners: dict[str, str],
+    pp_values: dict[str, float],
+) -> list[tuple[str, str, str, float]]:
+    """(company id, owner id, item code, estimated profit per day) of the companies with a profit, best first.
+
+    The profit is the roster's hourly production valued at the game's money per production point of its item
+    (gameStat.getPpMoneyValueByItem, which already nets out the inputs of processed goods: within a few % of
+    (price - inputs) / production points [observed 2026-12-14]), minus the employees' wages and the manager's pay,
+    times 24. The owner's own work and the toolboxes employees find are not counted. Companies without an owner in
+    `owners` or whose item has no value are left out; ties are ordered by company id.
+    """
+    entries = []
+    for company_id, roster in rosters.items():
+        hourly = roster.get("hourly") or {}
+        item = hourly.get("itemCode")
+        value = pp_values.get(item)
+        owner = owners.get(company_id)
+        if not owner or not isinstance(value, (int, float)) or isinstance(value, bool):
+            continue
+        hourly_profit = (
+            (hourly.get("production") or 0) * value - (hourly.get("wageCost") or 0) - (hourly.get("managerCost") or 0)
+        )
+        if hourly_profit > 0:
+            entries.append((company_id, owner, item, 24 * hourly_profit))
+    entries.sort(key=lambda entry: (-entry[3], entry[0]))
     return entries
+
+
+def division_name(division) -> str | None:
+    """The MU league division's name (MU_DIVISIONS) of a 0-based division, or None when it is unknown."""
+    if isinstance(division, int) and not isinstance(division, bool) and 0 <= division < len(MU_DIVISIONS):
+        return MU_DIVISIONS[division]
+    return None
+
+
+def history_value(history: list[dict] | None, day: str) -> float | None:
+    """The `value` of `day` (YYYY-MM-DD) in a rankingSnapshot.getHistory list, or None when that day is missing."""
+    for entry in history or []:
+        value = entry.get("value")
+        if entry.get("day") == day and isinstance(value, (int, float)) and not isinstance(value, bool):
+            return value
+    return None
+
+
+def mu_gain(mu: dict, history: list[dict] | None, ranking_type: str, base_day: str) -> float | None:
+    """How much the MU's all-time `ranking_type` value (mu.rankings) grew since the end of `base_day`, or None.
+
+    A day's snapshot is the total at its end, so the base day of a week is the Sunday before it. An MU that wasn't
+    in the ranking at the base day (an empty history, or one that starts after it) counted 0 then: rankings leave
+    out entities at 0, so 6 of 16 configured MUs that never earned contract money had no muMercenaryEarnings entry
+    and no history, and one that first earned this week had a live value but no history yet [observed 2026-12-14].
+    None when the history could not be read (`history` None), the base day is missing inside the history, or the
+    live value is missing while the MU was ranked, so the all-time total is never shown as the week's.
+    """
+    if history is None:
+        return None
+    live = ((mu.get("rankings") or {}).get(ranking_type) or {}).get("value")
+    if live is None and not history:
+        return 0.0
+    if not isinstance(live, (int, float)) or isinstance(live, bool):
+        return None
+    base = history_value(history, base_day)
+    if base is None:
+        if history and history[0].get("day", "") <= base_day:
+            return None
+        base = 0
+    return max(0.0, live - base)
+
+
+def mu_league_row(board: dict | None, mu_id: str) -> dict | None:
+    """The MU's own row of its muLeague.getMuLeague board, or None when it isn't in the league this week."""
+    return next((row for row in (board or {}).get("rows") or [] if row.get("mu") == mu_id), None)
+
+
+def league_earners(board: dict | None, limit: int) -> list[tuple[str, float]]:
+    """(user id, league money) of the `limit` members of an MU league board paid the most (shares), best first."""
+    earners = [
+        (share["user"], (share.get("reward") or {}).get("money") or 0)
+        for share in (board or {}).get("shares") or [] if share.get("user")
+    ]
+    earners = [entry for entry in earners if entry[1] > 0]
+    earners.sort(key=lambda entry: (-entry[1], entry[0]))
+    return earners[:limit]
 
 
 def bounty_totals(
@@ -494,25 +581,39 @@ def _simple_top(
     ] or [tr("gov_weekly_ranking.nobody")]
 
 
-def _ranked_lines(
+def _bracket_header(tr: Translator, start: int, end: int | None, label: str) -> str:
+    """The `- Level 6-15 [label]:` header of one level bracket (utils.htmlify makes it a subheading)."""
+    levels = f"{start}-{end}" if end is not None else f"{start}+"
+    return tr("gov_weekly_ranking.bracket", levels=levels, label=tr(f"gov_weekly_ranking.brackets.{label}"))
+
+
+def _bracket_lines(
     tr: Translator,
+    brackets: tuple,
     values: dict[str, float] | None,
     users: dict[str, dict],
     limit: int,
     places: dict[str, str] | None = None,
 ) -> list[str]:
-    """Numbered `- 1. url → value` lines of the `limit` highest values, whatever the level (damage and donations).
+    """Each bracket's header and `- url (level) → value` lines of its `limit` highest values (damage, donations).
 
-    Returns the nobody/unavailable line instead when nobody has a positive value or the values could not be
-    loaded. Players missing from `users` are left out like in every top (missing_that_matter warns about them).
+    A bracket shows the nobody line when nobody in it has a positive value, and every bracket the unavailable
+    line when the values could not be loaded. Players missing from `users` are left out, since their level is
+    unknown (missing_that_matter warns about them).
     """
-    if values is None:
-        return [tr("gov_weekly_ranking.unavailable")]
-    top = bracket_top(values, users, 0, None, limit)
-    return [
-        _entry(tr, "ranked_entry", places, user_id, rank=rank, value=_shown_value(value))
-        for rank, (user_id, _, value) in enumerate(top, 1)
-    ] or [tr("gov_weekly_ranking.nobody")]
+    lines = []
+    for start, end, label in brackets:
+        lines.append(_bracket_header(tr, start, end, label))
+        if values is None:
+            lines.append(tr("gov_weekly_ranking.unavailable"))
+        else:
+            top = bracket_top(values, users, start, end, limit)
+            lines += [
+                _entry(tr, "entry", places, user_id, level=level, value=_shown_value(value))
+                for user_id, level, value in top
+            ] or [tr("gov_weekly_ranking.nobody")]
+        lines.append("")
+    return lines
 
 
 def _warning_lines(tr: Translator, texts: str, warnings: dict[str, int]) -> list[str]:
@@ -522,16 +623,6 @@ def _warning_lines(tr: Translator, texts: str, warnings: dict[str, int]) -> list
         for name, count in warnings.items() if count
     ]
     return lines + [""] if lines else []
-
-
-def _mu_lines(tr: Translator, mus: list[tuple[str, float, int]] | None) -> list[str]:
-    if mus is None:
-        return [tr("gov_weekly_ranking.unavailable")]
-    return [
-        tr("gov_weekly_ranking.mu_entry", url=MU_URL.format(mu_id), value=format_number(round(total)),
-           members=tr.plural("gov_weekly_ranking.members", members))
-        for mu_id, total, members in mus
-    ] or [tr("gov_weekly_ranking.nobody")]
 
 
 def _bounty_lines(
@@ -552,16 +643,53 @@ def _bounty_lines(
     return lines
 
 
-def _prestige_lines(
+def _mastery_lines(
     tr: Translator,
-    prestige: list[tuple[str, int, int]] | None,
+    mastery: list[tuple[str, int, int]] | None,
     places: dict[str, str] | None,
 ) -> list[str]:
-    if prestige is None:
+    """`- url → level (Mastery points)` lines of mastery_list entries, or the nobody/unavailable line."""
+    if mastery is None:
         return [tr("gov_weekly_ranking.unavailable")]
     return [
-        _entry(tr, "prestige_entry", places, user_id, prestige=count, level=level)
-        for user_id, count, level in prestige
+        _entry(tr, "mastery_entry", places, user_id, level=level, points=points)
+        for user_id, level, points in mastery
+    ] or [tr("gov_weekly_ranking.nobody")]
+
+
+def _podium_lines(
+    tr: Translator,
+    podium: dict[int, list[tuple[str, float, float]]] | None,
+    places: dict[str, str] | None,
+) -> list[str]:
+    """Each podium place's label and `- url → points, prize` lines (league_podium), or the unavailable line."""
+    if podium is None:
+        return [tr("gov_weekly_ranking.unavailable"), ""]
+    lines = []
+    for place in range(1, PODIUM_PLACES + 1):
+        lines.append(tr(f"gov_weekly_ranking.podium_places.{PODIUM_PLACE_KEYS[place - 1]}"))
+        lines += [
+            _entry(tr, "podium_entry", places, user_id, points=_shown_value(points), money=_shown_value(money))
+            for user_id, points, money in podium.get(place, [])
+        ] or [tr("gov_weekly_ranking.nobody")]
+        lines.append("")
+    return lines
+
+
+def _company_lines(
+    tr: Translator,
+    companies: list[tuple[str, str, str, str, float]] | None,
+    places: dict[str, str] | None,
+) -> list[str]:
+    """Numbered `- 1. owner url → company (good) → profit/day` lines of _company_top entries, or nobody/unavailable."""
+    if companies is None:
+        return [tr("gov_weekly_ranking.unavailable")]
+    return [
+        _entry(
+            tr, "company_entry", places, owner, rank=rank, company=name,
+            item=tr(f"damage.products.{item}"), value=_shown_value(profit),
+        )
+        for rank, (_, owner, name, item, profit) in enumerate(companies, 1)
     ] or [tr("gov_weekly_ranking.nobody")]
 
 
@@ -608,20 +736,22 @@ def build_article(
     `texts` is the period's locale namespace (WEEKLY_TEXTS or MONTHLY_TEXTS) for the title, subtitles, notes,
     warnings and footer, and `span` its placeholders (_week_span or month_span). `data` holds the period's
     values, each None when it could not be loaded (its section then says so):
-    "damages", "donations", "wealth", "bounty" ({user id: value}), "mus" (top_mus or battle_mu_top entries), "prestige"
-    (prestige_list entries, or None) and "bounty_span" ((battles, records, start, end) or None). `warnings`
-    maps a warning name ("players": failed to load but could have made a top; "battles": bounty or damage not read
-    completely) to a count; each positive count puts a delete-before-publishing warning at the top.
+    "damages", "donations", "wealth", "bounty" ({user id: value}), "companies" (_company_top entries), "mastery"
+    (mastery_list entries), "bounty_span" ((battles, records, start, end) or None) and, weekly only, "podium"
+    (league_podium; the section is left out when the key is absent). `warnings` maps a warning name ("players":
+    failed to load but could have made a top; "battles": bounty or damage not read completely; "leagues": players
+    whose league could not be read; "companies": players whose companies could not be read) to a count; each
+    positive count puts a delete-before-publishing warning at the top.
     """
     lines = _warning_lines(tr, texts, warnings)
     lines += [tr(f"{texts}.title", **span), ""]
 
     lines += [tr("gov_weekly_ranking.damage_title"), tr("gov_weekly_ranking.damage_subtitle", count=DAMAGE_TOP)]
-    lines += _ranked_lines(tr, data["damages"], users, DAMAGE_TOP) + [""]
+    lines += _bracket_lines(tr, DAMAGE_BRACKETS, data["damages"], users, DAMAGE_TOP)
 
     donations = data["donations"]
     lines += [tr("gov_weekly_ranking.donations_title"), tr("gov_weekly_ranking.donations_subtitle", count=DONATION_TOP)]
-    lines += _ranked_lines(tr, donations, users, DONATION_TOP) + [""]
+    lines += _bracket_lines(tr, DONATION_BRACKETS, donations, users, DONATION_TOP)
     lines.append(tr("gov_weekly_ranking.built_different"))
     best = built_different(donations, users) if donations is not None else None
     if donations is None:
@@ -636,16 +766,38 @@ def build_article(
         ))
     lines.append("")
 
-    lines += [tr("gov_weekly_ranking.mus_title"), tr(f"{texts}.mus_subtitle")]
-    lines += _mu_lines(tr, data["mus"]) + [""]
     lines += [tr(f"{texts}.bounty_title"), tr(f"{texts}.bounty_subtitle")]
     lines += _bounty_lines(tr, texts, data, users, None) + [""]
-    lines += [tr("gov_weekly_ranking.wealth_title"), tr("gov_weekly_ranking.wealth_subtitle")]
-    lines += _simple_top(tr, data["wealth"], users, WEALTH_TOP) + [""]
-    lines += [tr("gov_weekly_ranking.prestige_title"), tr("gov_weekly_ranking.prestige_subtitle")]
-    lines += _prestige_lines(tr, data["prestige"], None) + [""]
+    lines += _player_tail_lines(tr, texts, data, users, None, "")
     lines += _footer_lines(tr, texts, now, span)
     return "\n".join(lines)
+
+
+def _player_tail_lines(
+    tr: Translator,
+    texts: str,
+    data: dict,
+    users: dict[str, dict],
+    places: dict[str, str] | None,
+    suffix: str,
+) -> list[str]:
+    """The sections both player articles end with: league podium (when `data` has one), wealth, companies, Mastery.
+
+    `suffix` picks the subtitle variant ("" for Romania, "_diaspora" for the diaspora article); `places` shows each
+    player's citizenship (diaspora).
+    """
+    lines = []
+    if "podium" in data:
+        lines += [tr("gov_weekly_ranking.podium_title"), tr(f"gov_weekly_ranking.podium_subtitle{suffix}")]
+        lines += _podium_lines(tr, data["podium"], places)
+        lines[-1:-1] = [tr("gov_weekly_ranking.podium_note")]
+    lines += [tr("gov_weekly_ranking.wealth_title"), tr(f"gov_weekly_ranking.wealth_subtitle{suffix}")]
+    lines += _simple_top(tr, data["wealth"], users, WEALTH_TOP, places) + [""]
+    lines += [tr("gov_weekly_ranking.companies_title"), tr(f"gov_weekly_ranking.companies_subtitle{suffix}", count=COMPANY_TOP)]
+    lines += _company_lines(tr, data["companies"], places) + [tr("gov_weekly_ranking.companies_note"), ""]
+    lines += [tr("gov_weekly_ranking.mastery_title"), tr("gov_weekly_ranking.mastery_subtitle")]
+    lines += _mastery_lines(tr, data["mastery"], places) + [""]
+    return lines
 
 
 def build_diaspora_article(
@@ -658,26 +810,126 @@ def build_diaspora_article(
     places: dict[str, str],
     warnings: dict[str, int],
 ) -> str:
-    """The diaspora article text: like build_article without donations, each player shown with `places[user id]`.
+    """The diaspora article text: like build_article without Built Different, each player shown with `places[user id]`.
 
-    `data` holds "damages", "wealth", "bounty", "mus" (unit_totals entries of the configured MUs), "prestige" and
-    "bounty_span", each None when unavailable. `warnings` may also hold "discord" (the server's member list could
-    not be read) and "mus" (configured MUs that failed to load).
+    `data` holds the same keys as build_article's, each None when unavailable; donations are the diaspora's
+    donations to Romania. `warnings` may also hold "discord" (the server's member list could not be read) and
+    "mus" (configured MUs that failed to load).
     """
     lines = _warning_lines(tr, texts, warnings)
     lines += [tr(f"{texts}.diaspora_title", **span), tr("gov_weekly_ranking.diaspora_intro"), ""]
 
     lines += [tr("gov_weekly_ranking.damage_title"), tr("gov_weekly_ranking.damage_subtitle", count=DAMAGE_TOP)]
-    lines += _ranked_lines(tr, data["damages"], users, DAMAGE_TOP, places) + [""]
-    lines += [tr("gov_weekly_ranking.mus_title"), tr(f"{texts}.mus_subtitle_diaspora")]
-    lines += _mu_lines(tr, data["mus"]) + [""]
+    lines += _bracket_lines(tr, DAMAGE_BRACKETS, data["damages"], users, DAMAGE_TOP, places)
+    lines += [tr("gov_weekly_ranking.donations_title"),
+              tr("gov_weekly_ranking.donations_subtitle_diaspora", count=DONATION_TOP)]
+    lines += _bracket_lines(tr, DONATION_BRACKETS, data["donations"], users, DONATION_TOP, places)
     lines += [tr(f"{texts}.bounty_title"), tr(f"{texts}.bounty_subtitle_diaspora")]
     lines += _bounty_lines(tr, texts, data, users, places) + [""]
-    lines += [tr("gov_weekly_ranking.wealth_title"), tr("gov_weekly_ranking.wealth_subtitle_diaspora")]
-    lines += _simple_top(tr, data["wealth"], users, WEALTH_TOP, places) + [""]
-    lines += [tr("gov_weekly_ranking.prestige_title"), tr("gov_weekly_ranking.prestige_subtitle")]
-    lines += _prestige_lines(tr, data["prestige"], places) + [""]
+    lines += _player_tail_lines(tr, texts, data, users, places, "_diaspora")
     lines += _footer_lines(tr, texts, now, span)
+    return "\n".join(lines)
+
+
+def build_mu_article(
+    tr: Translator,
+    span: dict,
+    now: datetime,
+    week: dict,
+    warnings: dict[str, int],
+) -> str:
+    """The MU article text: the configured MUs' week (situation, damage, bounty, contracts, league), compiled at `now`.
+
+    `week` is _read_mu_week's {"ids": configured MU ids, "mus": {MU id: mu}, "leagues": {MU id: league board},
+    "bounty"/"contracts": {MU id: muBounty/muMercenaryEarnings history}, "base_day": the day whose end the week's
+    gains count from}; an MU missing from a map is left out of that section (its gain is unknown, its league
+    unread). `warnings` counts "mus" (configured MUs that failed to load), "leagues" (loaded MUs whose league could
+    not be read) and "history" (loaded MUs whose bounty or contract gain is unknown). MUs are shown by their URL,
+    which the game renders with the MU's in-game name.
+    """
+    mus, leagues = week["mus"], week["leagues"]
+    nobody = [tr("gov_weekly_ranking.nobody")]
+    lines = _warning_lines(tr, MU_TEXTS, warnings)
+    lines += [tr(f"{MU_TEXTS}.title", **span), tr(f"{MU_TEXTS}.intro"), ""]
+
+    def url(mu_id: str) -> str:
+        return MU_URL.format(mu_id)
+
+    def league_row(mu_id: str) -> dict | None:
+        return mu_league_row(leagues.get(mu_id), mu_id)
+
+    def division_of(mu_id: str) -> int:
+        """The MU's division this week (its league row, else mu.leagueDivision), -1 when unknown."""
+        row = league_row(mu_id)
+        division = row.get("division") if row else mus[mu_id].get("leagueDivision")
+        return division if division_name(division) else -1
+
+    def members_of(mu_id: str) -> int:
+        return len(mus[mu_id].get("members") or [])
+
+    # situation: highest division first, then the most members
+    order = sorted(mus, key=lambda mu_id: (-division_of(mu_id), -members_of(mu_id), mu_id))
+    lines += [tr(f"{MU_TEXTS}.situation_title"), tr(f"{MU_TEXTS}.situation_subtitle")]
+    lines += [
+        tr(f"{MU_TEXTS}.situation_entry", url=url(mu_id),
+           division=division_name(division_of(mu_id)) or tr(f"{MU_TEXTS}.no_division"),
+           members=tr.plural("gov_weekly_ranking.members", members_of(mu_id)))
+        for mu_id in order
+    ] or nobody
+    lines.append("")
+
+    def ranked(values: dict[str, float | None]) -> list[str]:
+        shown = sorted(((mu_id, value) for mu_id, value in values.items() if value and value > 0),
+                       key=lambda entry: (-entry[1], entry[0]))
+        return [
+            tr(f"{MU_TEXTS}.ranked_entry", rank=rank, url=url(mu_id), value=_shown_value(value))
+            for rank, (mu_id, value) in enumerate(shown, 1)
+        ] or nobody
+
+    damages = {
+        mu_id: ((mu.get("rankings") or {}).get("muWeeklyDamages") or {}).get("value") for mu_id, mu in mus.items()
+    }
+    lines += [tr(f"{MU_TEXTS}.damage_title"), tr(f"{MU_TEXTS}.damage_subtitle")] + ranked(damages) + [""]
+    for kind, ranking_type in (("bounty", "muBounty"), ("contracts", "muMercenaryEarnings")):
+        lines += [tr(f"{MU_TEXTS}.{kind}_title"), tr(f"{MU_TEXTS}.{kind}_subtitle")]
+        gains = {
+            mu_id: mu_gain(mu, week[kind].get(mu_id), ranking_type, week["base_day"]) for mu_id, mu in mus.items()
+        }
+        lines += ranked(gains) + [""]
+
+    lines += [tr(f"{MU_TEXTS}.league_title"), tr(f"{MU_TEXTS}.league_subtitle")]
+    money_lines = []
+    # highest division first, then the best place
+    in_league = sorted(
+        (mu_id for mu_id in mus if league_row(mu_id)),
+        key=lambda mu_id: (-division_of(mu_id), league_row(mu_id).get("rank") or 0, mu_id),
+    )
+    for mu_id in in_league:
+        row, board = league_row(mu_id), leagues[mu_id]
+        move = row.get("move")
+        lines.append(tr(
+            f"{MU_TEXTS}.league_entry", url=url(mu_id), rank=row.get("rank"),
+            size=(board.get("league") or {}).get("membersCount") or len(board.get("rows") or []),
+            division=division_name(row.get("division")) or tr(f"{MU_TEXTS}.no_division"),
+            move=tr(f"{MU_TEXTS}.move_{move}") if move in ("up", "stay", "down") else "?",
+        ))
+        money_lines.append(tr(
+            f"{MU_TEXTS}.money_header", url=url(mu_id), value=_shown_value((row.get("pot") or {}).get("money") or 0),
+        ))
+        money_lines += [
+            tr(f"{MU_TEXTS}.money_entry", url=USER_URL.format(user_id), value=_shown_value(money))
+            for user_id, money in league_earners(board, MU_LEAGUE_MEMBERS_TOP)
+        ] or nobody
+    # MUs whose league couldn't be read are counted by the "leagues" warning, not shown as outside the league
+    outside = sorted(mu_id for mu_id in mus if mu_id in leagues and not league_row(mu_id))
+    lines += [tr(f"{MU_TEXTS}.league_outside", url=url(mu_id)) for mu_id in outside]
+    if not in_league and not outside:
+        lines += nobody
+    money_lines = money_lines or nobody
+    lines += [""]
+    lines += [tr(f"{MU_TEXTS}.money_title"), tr(f"{MU_TEXTS}.money_subtitle", count=MU_LEAGUE_MEMBERS_TOP)]
+    lines += money_lines + [tr(f"{MU_TEXTS}.league_note"), ""]
+    lines += _footer_lines(tr, WEEKLY_TEXTS, now, span)
     return "\n".join(lines)
 
 
@@ -709,8 +961,6 @@ class GovRankingsJob(commands.Cog):
         self._battles: dict[str, dict] = {}
         # month window start -> {user id: damage summed over the window's battles with "damage" True}, every player
         self._damage: dict[datetime, dict[str, float]] = {}
-        # month window start -> {MU id: damage of the same battles' MU rankings}, every MU
-        self._mu_damage: dict[datetime, dict[str, float]] = {}
         # window start -> (time.monotonic() of the last listing, its battle ids), so a report whose sync timed out
         # can still count when that listing was made by the report's own sync
         self._window_battles: dict[datetime, tuple[float, list[str]]] = {}
@@ -826,7 +1076,7 @@ class GovRankingsJob(commands.Cog):
         cut = min(week - timedelta(days=7), month_window_start(month - timedelta(seconds=1)))
         cut_iso = _iso(cut)
         self._battles = {battle_id: entry for battle_id, entry in self._battles.items() if entry["ended"] >= cut_iso}
-        for cache in (self._damage, self._mu_damage, self._window_battles):
+        for cache in (self._damage, self._window_battles):
             for start in [start for start in cache if start < cut]:
                 cache.pop(start, None)
         oldest_totals = _iso(min(self._damage)) if self._damage else None
@@ -835,12 +1085,11 @@ class GovRankingsJob(commands.Cog):
                 entry["damage"] = False
 
     async def _read_battles(self, battle_ids: list[str], damage_windows: dict[str, datetime]) -> None:
-        """Read the missing money rankings of `battle_ids`, and the user and MU damage rankings in `damage_windows`.
+        """Read the missing money rankings of `battle_ids`, and the user damage rankings in `damage_windows`.
 
-        `damage_windows` maps a battle id to the month window its damage counts in. A battle's user and MU damage
-        are added to that window's totals together, only after both whole rankings came back (get_ranking answers
-        None when any page fails), with no await in between, so a cancelled or failed read never counts a battle
-        partly or twice.
+        `damage_windows` maps a battle id to the month window its damage counts in. A battle's damage is added to
+        that window's totals only after the whole ranking came back (get_ranking answers None when any page
+        fails), with no await in between, so a cancelled or failed read never counts a battle partly or twice.
         """
         money_ids = [battle_id for battle_id in battle_ids if self._battles[battle_id]["earners"] is None]
         damage_ids = [
@@ -850,7 +1099,6 @@ class GovRankingsJob(commands.Cog):
         rankings = await asyncio.gather(
             *(warera.battles.get_ranking(battle_id, "money", "user", "merged") for battle_id in money_ids),
             *(warera.battles.get_ranking(battle_id, "damage", "user", "merged") for battle_id in damage_ids),
-            *(warera.battles.get_ranking(battle_id, "damage", "mu", "merged") for battle_id in damage_ids),
         )
         failed = set()
         for battle_id, items in zip(money_ids, rankings[:len(money_ids)]):
@@ -860,19 +1108,15 @@ class GovRankingsJob(commands.Cog):
             self._battles[battle_id]["earners"] = {
                 item["user"] for item in items if item.get("user") and (item.get("value") or 0) > 0
             }
-        user_rankings = rankings[len(money_ids):len(money_ids) + len(damage_ids)]
-        mu_rankings = rankings[len(money_ids) + len(damage_ids):]
-        for battle_id, user_items, mu_items in zip(damage_ids, user_rankings, mu_rankings):
-            if user_items is None or mu_items is None:
+        for battle_id, items in zip(damage_ids, rankings[len(money_ids):]):
+            if items is None:
                 failed.add(battle_id)
                 continue
-            window = damage_windows[battle_id]
-            for totals, items, key in ((self._damage.setdefault(window, {}), user_items, "user"),
-                                       (self._mu_damage.setdefault(window, {}), mu_items, "mu")):
-                for item in items:
-                    value = item.get("value") or 0
-                    if item.get(key) and value > 0:
-                        totals[item[key]] = totals.get(item[key], 0) + value
+            totals = self._damage.setdefault(damage_windows[battle_id], {})
+            for item in items:
+                value = item.get("value") or 0
+                if item.get("user") and value > 0:
+                    totals[item["user"]] = totals.get(item["user"], 0) + value
             self._battles[battle_id]["damage"] = True
         for battle_id in battle_ids:
             if battle_id in failed:
@@ -931,7 +1175,6 @@ class GovRankingsJob(commands.Cog):
                     damage_windows[battle["_id"]] = start
             if with_damage:
                 self._damage.setdefault(start, {})
-                self._mu_damage.setdefault(start, {})
             listed[start] = [battle["_id"] for battle in battles]
             self._window_battles[start] = (time.monotonic(), listed[start])
         battle_ids = list(dict.fromkeys(battle_id for ids in listed.values() for battle_id in ids))
@@ -959,9 +1202,8 @@ class GovRankingsJob(commands.Cog):
         """A report's copy of the battle cache for one window, so later tracker runs can't change it.
 
         {"ids": the window's battle ids, "bounty": {battle id: {"earners", "bounty"}} of the battles whose money
-        ranking was read (the bounty_totals cache shape), "damage": the window's {user id: damage} and
-        "mu_damage" its {MU id: damage} (each None without damage), "damage_unread": the battles whose damage
-        rankings were not read (empty without damage)}.
+        ranking was read (the bounty_totals cache shape), "damage": the window's {user id: damage} (None without
+        damage), "damage_unread": the battles whose damage ranking was not read (empty without damage)}.
         """
         entries = [(battle_id, self._battles.get(battle_id)) for battle_id in battle_ids]
         return {
@@ -971,7 +1213,6 @@ class GovRankingsJob(commands.Cog):
                 for battle_id, entry in entries if entry and entry["earners"] is not None
             },
             "damage": dict(self._damage.get(start, {})) if with_damage else None,
-            "mu_damage": dict(self._mu_damage.get(start, {})) if with_damage else None,
             "damage_unread": (
                 {battle_id for battle_id, entry in entries if not (entry and entry["damage"])} if with_damage else set()
             ),
@@ -1090,11 +1331,32 @@ class GovRankingsJob(commands.Cog):
             logger.exception("Government ranking: diaspora members could not be read")
             return None
 
-    async def _post_weekly(self, now: datetime) -> None:
-        """Fetch the week's data, build both articles and send them to the government rankings thread.
+    async def _read_mu_week(self, week: datetime) -> dict:
+        """The configured MUs' week for the MU article, read before the battle sync (the reset clears it).
 
-        The week is fixed from `now` at the start; the weekly rankings and donations are read first, before the
-        battle sync that may take minutes, so they still describe this week if the sync runs past the reset.
+        {"ids": the configured MU ids (config.json military_units), "mus": {MU id: mu}, "leagues": {MU id: league
+        board}, "bounty"/"contracts": {MU id: muBounty/muMercenaryEarnings history}, "base_day": the Sunday before
+        `week` (YYYY-MM-DD), whose end the week's gains count from}; MUs whose read failed are missing from a map.
+        Independent of the diaspora read, so the MU article is posted when that one fails.
+        """
+        unit_ids = list(dict.fromkeys(str(unit["id"]) for unit in config.get("military_units", []) if unit.get("id")))
+        mus, leagues, bounty, contracts = await asyncio.gather(
+            warera.mus.get_many(unit_ids),
+            warera.mus.get_leagues(unit_ids),
+            warera.game.get_ranking_histories(unit_ids, "muBounty", HISTORY_RANGE),
+            warera.game.get_ranking_histories(unit_ids, "muMercenaryEarnings", HISTORY_RANGE),
+        )
+        return {
+            "ids": unit_ids, "mus": mus, "leagues": leagues, "bounty": bounty, "contracts": contracts,
+            "base_day": f"{week - timedelta(days=1):%Y-%m-%d}",
+        }
+
+    async def _post_weekly(self, now: datetime) -> None:
+        """Fetch the week's data, build the three articles and send them to the government rankings thread.
+
+        The week is fixed from `now` at the start; the weekly rankings, donations, league boards and the MUs' week
+        are read first, before the battle sync that may take minutes, so they still describe this week if the sync
+        runs past the reset.
         """
         channel = await self._government_channel()
         if channel is None:
@@ -1104,10 +1366,11 @@ class GovRankingsJob(commands.Cog):
         if country_id is None:
             logger.warning("Country %s not found; weekly ranking not posted", COUNTRY_NAME)
             return
-        damage_items, wealth_items, transactions, _ = await asyncio.gather(
+        damage_items, wealth_items, transactions, mu_week, _ = await asyncio.gather(
             warera.game.get_ranking_entries("weeklyUserDamages", country_id=country_id),
             warera.game.get_ranking_entries("userWealth", country_id=country_id),
             warera.market.get_country_transactions(country_id, "donation", _iso(week)),
+            self._read_mu_week(week),
             self._check_reset("weeklyMissionRegenAt", week + timedelta(days=7)),
         )
         # Romania's entries only (ranking.getRanking lists just the global top 100)
@@ -1123,6 +1386,17 @@ class GovRankingsJob(commands.Cog):
         diaspora_users: dict[str, dict] = {}
         if diaspora is not None:
             await self._load_users(list(diaspora[0]), diaspora_users)
+        damages = country_values(damage_ranking, country_id) if damage_ranking is not None else None
+        # the league boards of everyone with damage this week, for the podiums; also before the sync, since the
+        # leagues are drawn again at the reset (only players with damage can be on a podium). A diaspora profile's
+        # weekly damage is stale for a player who stopped playing (active_since), so only players connected this
+        # week count: an inactive one has no league to read and would show as unread every week
+        abroad_damages = active_since(user_ranking_values(diaspora_users, "weeklyUserDamages"), diaspora_users, week)
+        candidates = {user_id for user_id, value in (damages or {}).items() if value > 0} | {
+            user_id for user_id, value in abroad_damages.items()
+            if value > 0 and diaspora_users[user_id].get("country") != country_id
+        }
+        boards = await warera.users.get_leagues(sorted(candidates))
 
         # this report counts the battles that ended since the previous report's cut-off, up to its own
         window = week - REPORT_LEAD
@@ -1130,24 +1404,22 @@ class GovRankingsJob(commands.Cog):
         snapshot = await self._battle_snapshot(
             window, bounty_end, romanians | (diaspora[0] if diaspora else set()), False, BOUNTY_SYNC_TIMEOUT,
         )
-        has_damage = damage_ranking is not None
         await self._post_articles(
             channel, f"{week + timedelta(days=6):%Y-%m-%d}", WEEKLY_TEXTS, _week_span(week), now, country_id,
-            damages=country_values(damage_ranking, country_id) if has_damage else None,
-            user_mus=ranking_mus(damage_ranking, country_id) if has_damage else {},
-            wealth_ranking=wealth_ranking, diaspora_users=diaspora_users,
+            damages=damages, wealth_ranking=wealth_ranking, diaspora_users=diaspora_users,
             donations=donation_totals(transactions, country_id, week) if transactions is not None else None,
             romanians=romanians, diaspora=diaspora, snapshot=snapshot, bounty_span=(window, bounty_end),
             # the weekly damage ranking resets at Monday 00:00 UTC
-            period_start=week,
+            period_start=week, leagues=(boards, candidates), mu_week=mu_week,
         )
 
     async def _post_monthly(self, now: datetime) -> None:
         """Fetch the month's data, build the Romania article and send it to the government rankings thread.
 
-        Damage (players and MUs) and bounty come from every battle that ended in the month window [previous
-        cut-off, this cut-off), donations from the window start, wealth and prestige as they are now. There is no
-        diaspora article (user decision 2026-11-04).
+        Damage and bounty come from every battle that ended in the month window [previous cut-off, this cut-off),
+        donations from the window start, wealth, companies and Mastery as they are now. There is no diaspora article
+        (user decision 2026-11-04), no league podium (leagues are weekly) and no MU article (user decision
+        2026-12-14).
         """
         channel = await self._government_channel()
         if channel is None:
@@ -1175,70 +1447,125 @@ class GovRankingsJob(commands.Cog):
             channel, f"{month:%Y-%m}", MONTHLY_TEXTS, month_span(Translator(ARTICLE_LANGUAGE), month), now,
             country_id,
             # the totals hold every player; Romania's ranked citizens are the ones to load and check
-            damages=restrict(totals, romanians), user_mus=None,
+            damages=restrict(totals, romanians),
             wealth_ranking=wealth_ranking,
             donations=donation_totals(transactions, country_id, window) if transactions is not None else None,
             romanians=romanians, diaspora=None, snapshot=snapshot, bounty_span=(window, end),
-            mu_damage=snapshot["mu_damage"] if snapshot is not None else None,
             # damage summed from the month's battles is real, so no activity filter (it could only drop someone)
             period_start=None,
         )
 
     async def _post_articles(
         self, channel, filename: str, texts: str, span: dict, now: datetime, country_id: str, *,
-        damages, user_mus, wealth_ranking, donations, romanians, diaspora, snapshot, bounty_span,
-        period_start: datetime | None, mu_damage=None, diaspora_users=None,
+        damages, wealth_ranking, donations, romanians, diaspora, snapshot, bounty_span,
+        period_start: datetime | None, diaspora_users=None, leagues=None, mu_week=None,
     ) -> None:
-        """Build and send the Romania article, then the diaspora one, as `filename`.html and `filename`-diaspora.html.
+        """Build and send the Romania article, then the diaspora and MU ones (`filename`.html, -diaspora, -mu).
 
-        `diaspora` (_load_diaspora's result) None skips the diaspora article. `mu_damage` ({MU id: damage} from the
-        battles' MU rankings, monthly) ranks the Romanian MUs instead of their members' summed damage.
+        `diaspora` (_load_diaspora's result) None skips the diaspora article, and `mu_week` (_read_mu_week's
+        result, weekly) None the MU article. `leagues` (weekly) is (league boards by user id, the players whose
+        boards were asked for) for the league podiums; None leaves the podium section out (monthly).
 
-        `damages` are the period's damages of the Romanian candidates (None when unavailable); `user_mus` maps a
-        player to the MU their damage counts for (None: their current MU, read from the loaded users).
+        `damages` are the period's damages of the Romanian candidates (None when unavailable).
         `diaspora_users` are the diaspora candidates loaded before the battle sync, whose `rankings` give their
-        weekly damage and wealth. The diaspora article's failure never affects the Romania one.
+        weekly damage and wealth. The diaspora and MU articles' failures never affect the articles before them.
         `period_start` (weekly: the week's Monday 00:00 UTC) is when the period's damage started counting: players
-        last connected before it are left out of the damage values, so of the damage and MU tops (active_since);
-        None (monthly, damage summed from battles) keeps every value.
+        last connected before it are left out of the damage values, so of the damage tops (active_since); None
+        (monthly, damage summed from battles) keeps every value.
         """
         users: dict[str, dict] = {}
         tr = Translator(ARTICLE_LANGUAGE)
-        content = await self._romania_article(
-            tr, texts, span, now, country_id, damages, user_mus, wealth_ranking, donations, romanians,
-            snapshot, bounty_span, users, period_start, mu_damage,
-        )
         try:
-            await send_message(channel, content, f"{filename}.html")
-        except discord.HTTPException:
-            logger.exception("Failed to post the government ranking %s in channel %s", filename, channel.id)
-
-        if diaspora is None:
-            return
-        try:
-            content = await self._diaspora_article(
-                tr, texts, span, now, country_id, diaspora, diaspora_users or {}, snapshot, bounty_span, users,
-                period_start,
+            content = await self._romania_article(
+                tr, texts, span, now, country_id, damages, wealth_ranking, donations, romanians,
+                snapshot, bounty_span, users, period_start, leagues,
             )
-            await send_message(channel, content, f"{filename}-diaspora.html")
         except Exception:
-            logger.exception("Failed to build or post the government diaspora ranking %s", filename)
+            # the diaspora and MU articles don't depend on it (the diaspora one loads the players it lacks)
+            logger.exception("Failed to build the government ranking %s", filename)
+            content = None
+        if content is not None:
+            try:
+                await send_message(channel, content, f"{filename}.html")
+            except discord.HTTPException:
+                logger.exception("Failed to post the government ranking %s in channel %s", filename, channel.id)
+
+        if diaspora is not None:
+            try:
+                content = await self._diaspora_article(
+                    tr, texts, span, now, country_id, diaspora, diaspora_users or {}, donations, snapshot,
+                    bounty_span, users, period_start, leagues,
+                )
+                await send_message(channel, content, f"{filename}-diaspora.html")
+            except Exception:
+                logger.exception("Failed to build or post the government diaspora ranking %s", filename)
+
+        if mu_week is not None:
+            try:
+                await send_message(channel, self._mu_article(tr, span, now, mu_week), f"{filename}-mu.html")
+            except Exception:
+                logger.exception("Failed to build or post the government MU ranking %s", filename)
+
+    @staticmethod
+    def _mu_article(tr: Translator, span: dict, now: datetime, mu_week: dict) -> str:
+        """The MU article of `mu_week` (_read_mu_week), with warnings for the MUs, leagues and histories it lacks."""
+        mus, base_day = mu_week["mus"], mu_week["base_day"]
+        no_history = sum(
+            1 for mu_id, mu in mus.items()
+            if any(
+                mu_gain(mu, mu_week[kind].get(mu_id), ranking_type, base_day) is None
+                for kind, ranking_type in (("bounty", "muBounty"), ("contracts", "muMercenaryEarnings"))
+            )
+        )
+        warnings = {
+            "mus": len(set(mu_week["ids"]) - set(mus)),
+            "leagues": sum(1 for mu_id in mus if mu_id not in mu_week["leagues"]),
+            "history": no_history,
+        }
+        return build_mu_article(tr, span, now, mu_week, warnings)
+
+    async def _company_top(self, owners: set[str]) -> tuple[list[tuple[str, str, str, str, float]] | None, int]:
+        """(The COMPANY_TOP most profitable companies of `owners`, how many owners' companies could not be read).
+
+        Entries are (company id, owner id, company name, item code, profit per day) as company_profits estimates
+        them; None when the money values of production could not be read. Requests: the owners' company listings
+        (50 per request), every company's roster (employee.getCompanyRoster, 50 per request: ~2,000 Romanian
+        companies took 48 requests and 2.3 s [observed 2026-12-14]) and the shown companies' names.
+        """
+        if not owners:
+            return [], 0
+        listings, pp_values = await asyncio.gather(
+            warera.companies.get_ids_owned_by_many(sorted(owners)), warera.game.get_pp_money_values(),
+        )
+        if not pp_values:
+            logger.warning("Government ranking: production money values unavailable; no company top")
+            return None, 0
+        company_owners = {company_id: owner for owner, ids in listings.items() for company_id in ids}
+        rosters = await warera.companies.get_rosters(list(company_owners))
+        unread = (owners - set(listings)) | {
+            owner for company_id, owner in company_owners.items() if company_id not in rosters
+        }
+        top = company_profits(rosters, company_owners, pp_values)[:COMPANY_TOP]
+        names = await warera.companies.get_many([company_id for company_id, *_ in top])
+        return [
+            (company_id, owner, (names.get(company_id) or {}).get("name") or "?", item, profit)
+            for company_id, owner, item, profit in top
+        ], len(unread)
 
     async def _romania_article(
-        self, tr, texts, span, now, country_id, damages, user_mus, wealth_ranking, donations, romanians,
-        snapshot, bounty_span, users, period_start, mu_damage=None,
+        self, tr, texts, span, now, country_id, damages, wealth_ranking, donations, romanians,
+        snapshot, bounty_span, users, period_start, leagues=None,
     ) -> str:
         """The Romania article; loads its players into `users` for the diaspora article to reuse.
 
-        With `mu_damage` (monthly) the Romanian MUs are ranked by their battle damage, each showing how many of
-        its current members are citizens who did damage this period; without it, by their loaded Romanian
-        members' damage. Players last connected before `period_start` (None: no filter) are left out of the
-        damage values.
+        Players last connected before `period_start` (None: no filter) are left out of the damage values.
+        `leagues` (weekly; see _post_articles) adds the league podium of the citizens, None leaves it out.
         """
         wealth = country_values(wealth_ranking, country_id) if wealth_ranking is not None else None
         bounty, span_note, unread = bounty_data(snapshot, bounty_span, romanians)
 
-        # only players with something to rank can appear, plus every ranked Romanian citizen for Top Prestige
+        # only players with something to rank can appear (all of them, for their level bracket), plus every ranked
+        # Romanian citizen for Top Mastery and the company top
         await self._load_users([
             *(user_id for values in (damages, donations, bounty) for user_id, value in (values or {}).items() if value > 0),
             *(wealth or {}),
@@ -1250,32 +1577,15 @@ class GovRankingsJob(commands.Cog):
         donations = citizens_only(donations, users, country_id)
         wealth = citizens_only(wealth, users, country_id)
         bounty = citizens_only(bounty, users, country_id)
-        if user_mus is None:
-            user_mus = {user_id: str(user["mu"]) for user_id, user in users.items() if user.get("mu")}
-
-        mus = None
-        if mu_damage is not None and damages is not None:
-            wanted = [mu_id for mu_id, value in mu_damage.items() if value > 0]
-            mu_objects = await warera.mus.get_many(wanted)
-            members = {mu_id: count for mu_id, (_, count) in mu_totals(damages, user_mus, users, country_id).items()}
-            mus = battle_mu_top(mu_damage, mu_objects, members, country_id)
-            if len(mu_objects) < len(wanted):
-                # an unloaded MU's country is unknown, so it can't be shown even if it is Romanian
-                logger.warning("Government ranking: %d MUs could not be loaded", len(wanted) - len(mu_objects))
-        elif damages is not None:
-            totals = mu_totals(damages, user_mus, users, country_id)
-            mu_objects = await warera.mus.get_many(list(totals))
-            mus = top_mus(totals, mu_objects, country_id)
-            if len(mu_objects) < len(totals):
-                logger.warning("Government ranking: %d MUs could not be loaded", len(totals) - len(mu_objects))
 
         citizens = {user_id for user_id, user in users.items() if user.get("country") == country_id}
+        companies, unread_companies = await self._company_top(citizens)
         missing = (
-            missing_that_matter(damages, users, ALL_LEVELS, DAMAGE_TOP)
-            | missing_that_matter(donations, users, ALL_LEVELS, DONATION_TOP)
+            missing_that_matter(damages, users, DAMAGE_BRACKETS, DAMAGE_TOP)
+            | missing_that_matter(donations, users, DONATION_BRACKETS, DONATION_TOP)
             | missing_that_matter(bounty, users, ALL_LEVELS, BOUNTY_TOP)
             | missing_that_matter(wealth, users, ALL_LEVELS, WEALTH_TOP)
-            # any Romanian who failed to load could be missing from Top Prestige
+            # any Romanian who failed to load could be missing from Top Mastery and the company top
             | {user_id for user_id in romanians if user_id not in users}
         )
         data = {
@@ -1283,24 +1593,32 @@ class GovRankingsJob(commands.Cog):
             "donations": donations,
             "wealth": wealth,
             "bounty": bounty,
-            "mus": mus,
-            "prestige": prestige_list(users, citizens) if romanians else None,
+            "companies": companies,
+            "mastery": mastery_list(users, citizens) if romanians else None,
             "bounty_span": span_note,
         }
-        return build_article(tr, texts, span, now, data, users, {"players": len(missing), "battles": unread})
+        warnings = {"players": len(missing), "battles": unread, "companies": unread_companies}
+        if leagues is not None:
+            boards, candidates = leagues
+            # without the damage ranking the candidates are unknown, so the podium is too
+            data["podium"] = league_podium(boards, citizens) if damages is not None else None
+            warnings["leagues"] = unread_league_players(boards, candidates & citizens)
+        return build_article(tr, texts, span, now, data, users, warnings)
 
     async def _diaspora_article(
-        self, tr, texts, span, now, country_id, diaspora, diaspora_users, snapshot, bounty_span, users,
-        period_start,
+        self, tr, texts, span, now, country_id, diaspora, diaspora_users, donations, snapshot, bounty_span, users,
+        period_start, leagues,
     ) -> str:
         """The diaspora article: candidates who aren't Romanian citizens, with their citizenship on each line.
 
         Weekly damage and wealth are the `rankings` values of `diaspora_users` (the candidates loaded before
         the battle sync); a candidate missing there has no value and counts as possibly missing. A profile's
         weekly damage is stale for a player who stopped playing, so players last connected before
-        `period_start` are left out of the damage values.
+        `period_start` are left out of the damage values. `donations` are every donation to Romania this week
+        ({donor id: total}, None when unavailable), of which the article keeps the diaspora's; `leagues` is as in
+        _post_articles.
         """
-        candidates, unit_mus, warnings = diaspora
+        candidates, _, warnings = diaspora
         for user_id, user in diaspora_users.items():
             users.setdefault(user_id, user)
         await self._load_users(list(candidates), users)
@@ -1314,7 +1632,9 @@ class GovRankingsJob(commands.Cog):
             restrict(user_ranking_values(diaspora_users, "weeklyUserDamages"), abroad), users, period_start, "diaspora",
         )
         wealth = restrict(user_ranking_values(diaspora_users, "userWealth"), abroad)
+        donations = restrict(donations, abroad)
         bounty, span_note, unread = bounty_data(snapshot, bounty_span, abroad | unknown)
+        companies, unread_companies = await self._company_top(abroad)
 
         places = {}
         for user_id in abroad:
@@ -1325,24 +1645,28 @@ class GovRankingsJob(commands.Cog):
                 places[user_id] = f"{country_flag(country)} {country.get('name', '')}".strip()
 
         missing = (
-            missing_that_matter(damages, users, ALL_LEVELS, DAMAGE_TOP)
+            missing_that_matter(damages, users, DAMAGE_BRACKETS, DAMAGE_TOP)
             | missing_that_matter(bounty, users, ALL_LEVELS, BOUNTY_TOP)
             | missing_that_matter(wealth, users, ALL_LEVELS, WEALTH_TOP)
-            # any candidate without a weekly value (not loaded before the sync) could be missing from a top
+            # any candidate without a weekly value (not loaded before the sync, which includes every candidate who
+            # failed to load) could be missing from a top
             | {user_id for user_id in candidates if user_id not in diaspora_users}
         )
         data = {
             "damages": damages,
+            "donations": donations,
             "wealth": wealth,
             "bounty": bounty,
-            "mus": unit_totals(unit_mus, damages, abroad) if damages is not None else None,
-            "prestige": prestige_list(users, abroad),
+            "companies": companies,
+            "mastery": mastery_list(users, abroad),
             "bounty_span": span_note,
         }
-        return build_diaspora_article(
-            tr, texts, span, now, data, users, places,
-            {**warnings, "players": len(missing), "battles": unread},
-        )
+        warnings = {**warnings, "players": len(missing), "battles": unread, "companies": unread_companies}
+        if leagues is not None:
+            boards, league_candidates = leagues
+            data["podium"] = league_podium(boards, abroad)
+            warnings["leagues"] = unread_league_players(boards, league_candidates & abroad)
+        return build_diaspora_article(tr, texts, span, now, data, users, places, warnings)
 
     @gov_weekly_ranking.before_loop
     async def before_gov_weekly_ranking(self):

@@ -5,7 +5,7 @@ from warera.endpoints.base import Endpoint, guarded
 
 
 class GameAPI(Endpoint):
-    """`gameConfig.getGameConfig`, `gameConfig.getDates`, `gameStat.*`, `ranking.getRanking`, `ranking.getRankingPage` and `article.getArticlesPaginated`."""
+    """`gameConfig.getGameConfig`, `gameConfig.getDates`, `gameStat.*`, `ranking.getRanking`, `ranking.getRankingPage`, `rankingSnapshot.getHistory` and `article.getArticlesPaginated`."""
 
     @guarded()
     async def get_config(self):
@@ -26,6 +26,32 @@ class GameAPI(Endpoint):
         """The game's money value of 1 production point (explorer-documented, no input), or None."""
         value = await self._get('gameStat.getPpMoneyValue', kind=(int, float), allow_empty=True)
         return float(value) if value is not None else None
+
+    # gameStat.getPpMoneyValueByItem and rankingSnapshot.getHistory are not in the public OpenAPI spec
+    # (0.17.4-beta); the community explorer documents them, and they may change without notice.
+    @guarded()
+    async def get_pp_money_values(self):
+        """{itemCode: money value of 1 production point} for every tradable good (no input), or None.
+
+        Values come from the game's own production economics (the plain mean equals get_pp_money_value).
+        """
+        return await self._get('gameStat.getPpMoneyValueByItem')
+
+    @guarded(dict)
+    async def get_ranking_histories(self, entity_ids, ranking_type, history_range='7d'):
+        """Batched rankingSnapshot.getHistory: {entityId: [{day, rank, value, count}]} for the ids that resolved.
+
+        One ranking type for many users, countries, MUs or alliances; `history_range` is 7d, 30d, 90d or 1y.
+        Days are oldest first, and day D's `value` is the total at the end of D (00:00 UTC of D+1) [observed
+        2026-12-14]; today is missing until the next snapshot. An entity that was never in the ranking (an MU that
+        never earned contract money) or entered it after the last snapshot has an empty history, which is kept, so
+        an id missing from the result means its call failed.
+        """
+        return await self._get_keyed(
+            'rankingSnapshot.getHistory', entity_ids,
+            lambda entity_id: {'entityId': entity_id, 'rankingType': ranking_type, 'range': history_range},
+            kind=list, allow_empty=True,
+        )
 
     @guarded(dict)
     async def get_equipment_averages(self, item_codes):
