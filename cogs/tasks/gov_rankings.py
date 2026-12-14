@@ -8,9 +8,10 @@ has no diaspora article, user decision 2026-11-04):
 - the Romania top (Romanian citizens only, players only since 2026-12-14): the top DAMAGE_TOP damage dealers and
   the top DONATION_TOP donors to Romania per level bracket (brackets back since 2026-12-14, extended to level 70
   for Mastery; user decisions), the "Built Different" fighter who donated the most, the period's top bounty
-  earners, the richest citizens, the most profitable companies of the citizens, every citizen past level 50
-  (Mastery replaced Prestige on 2026-12-06) and, weekly only, the players on a league podium (1st-3rd of their
-  weekly damage league group);
+  earners, the richest citizens, the most profitable companies of the citizens and, weekly only, the players on a
+  league podium (1st-3rd of their weekly damage league group). Top Prestige was dropped when Mastery replaced
+  Prestige (2026-12-06), and its replacement, a list of every player past level 50, was dropped as too long (user
+  decision 2026-12-14);
 - the diaspora top: Romanians who are not Romanian citizens, i.e. the server's Citizen/Newbie members and the
   members of the configured MUs with another citizenship, with the same sections except Built Different, each
   player's citizenship next to their name;
@@ -91,8 +92,6 @@ DONATION_BRACKETS = (
 )
 # one bracket holding every level, for the tops without level brackets (missing_that_matter takes brackets)
 ALL_LEVELS = ((0, None, None),)
-# levels past this one give Mastery points instead of skill points (v0.28.6, 2026-12-06)
-MASTERY_START_LEVEL = 50
 # podium places of a weekly league group shown in the articles, and their label keys (gov_weekly_ranking.podium_places)
 PODIUM_PLACES = 3
 PODIUM_PLACE_KEYS = ("first", "second", "third")
@@ -354,23 +353,6 @@ def built_different(donations: dict[str, float], users: dict[str, dict]) -> tupl
         candidates.append((user_id, level, fight_percent(user), total))
     candidates.sort(key=lambda entry: (-entry[3], -entry[2], entry[0]))
     return candidates[0] if candidates else None
-
-
-def mastery_list(users: dict[str, dict], people: set[str]) -> list[tuple[str, int, int]]:
-    """(user id, level, Mastery points) of every loaded player in `people` past MASTERY_START_LEVEL.
-
-    Mastery replaced Prestige on 2026-12-06: every level past 50 gives one Mastery point, and the frozen
-    leveling.prestigeLevel no longer counts. Highest level first, then the most XP (leveling.xp), then the user id.
-    """
-    entries = []
-    for user_id in people:
-        user = users.get(user_id)
-        level = user_level(user)
-        if level is not None and level > MASTERY_START_LEVEL:
-            xp = (user.get("leveling") or {}).get("xp") or 0
-            entries.append((user_id, level, level - MASTERY_START_LEVEL, xp))
-    entries.sort(key=lambda entry: (-entry[1], -entry[3], entry[0]))
-    return [(user_id, level, points) for user_id, level, points, _ in entries]
 
 
 def league_podium(boards: dict[str, dict], people: set[str]) -> dict[int, list[tuple[str, float, float]]]:
@@ -643,20 +625,6 @@ def _bounty_lines(
     return lines
 
 
-def _mastery_lines(
-    tr: Translator,
-    mastery: list[tuple[str, int, int]] | None,
-    places: dict[str, str] | None,
-) -> list[str]:
-    """`- url → level (Mastery points)` lines of mastery_list entries, or the nobody/unavailable line."""
-    if mastery is None:
-        return [tr("gov_weekly_ranking.unavailable")]
-    return [
-        _entry(tr, "mastery_entry", places, user_id, level=level, points=points)
-        for user_id, level, points in mastery
-    ] or [tr("gov_weekly_ranking.nobody")]
-
-
 def _podium_lines(
     tr: Translator,
     podium: dict[int, list[tuple[str, float, float]]] | None,
@@ -736,9 +704,9 @@ def build_article(
     `texts` is the period's locale namespace (WEEKLY_TEXTS or MONTHLY_TEXTS) for the title, subtitles, notes,
     warnings and footer, and `span` its placeholders (_week_span or month_span). `data` holds the period's
     values, each None when it could not be loaded (its section then says so):
-    "damages", "donations", "wealth", "bounty" ({user id: value}), "companies" (_company_top entries), "mastery"
-    (mastery_list entries), "bounty_span" ((battles, records, start, end) or None) and, weekly only, "podium"
-    (league_podium; the section is left out when the key is absent). `warnings` maps a warning name ("players":
+    "damages", "donations", "wealth", "bounty" ({user id: value}), "companies" (_company_top entries),
+    "bounty_span" ((battles, records, start, end) or None) and, weekly only, "podium" (league_podium; the section
+    is left out when the key is absent). `warnings` maps a warning name ("players":
     failed to load but could have made a top; "battles": bounty or damage not read completely; "leagues": players
     whose league could not be read; "companies": players whose companies could not be read) to a count; each
     positive count puts a delete-before-publishing warning at the top.
@@ -781,7 +749,7 @@ def _player_tail_lines(
     places: dict[str, str] | None,
     suffix: str,
 ) -> list[str]:
-    """The sections both player articles end with: league podium (when `data` has one), wealth, companies, Mastery.
+    """The sections both player articles end with: league podium (when `data` has one), wealth and companies.
 
     `suffix` picks the subtitle variant ("" for Romania, "_diaspora" for the diaspora article); `places` shows each
     player's citizenship (diaspora).
@@ -795,8 +763,6 @@ def _player_tail_lines(
     lines += _simple_top(tr, data["wealth"], users, WEALTH_TOP, places) + [""]
     lines += [tr("gov_weekly_ranking.companies_title"), tr(f"gov_weekly_ranking.companies_subtitle{suffix}", count=COMPANY_TOP)]
     lines += _company_lines(tr, data["companies"], places) + [tr("gov_weekly_ranking.companies_note"), ""]
-    lines += [tr("gov_weekly_ranking.mastery_title"), tr("gov_weekly_ranking.mastery_subtitle")]
-    lines += _mastery_lines(tr, data["mastery"], places) + [""]
     return lines
 
 
@@ -1417,7 +1383,7 @@ class GovRankingsJob(commands.Cog):
         """Fetch the month's data, build the Romania article and send it to the government rankings thread.
 
         Damage and bounty come from every battle that ended in the month window [previous cut-off, this cut-off),
-        donations from the window start, wealth, companies and Mastery as they are now. There is no diaspora article
+        donations from the window start, wealth and companies as they are now. There is no diaspora article
         (user decision 2026-11-04), no league podium (leagues are weekly) and no MU article (user decision
         2026-12-14).
         """
@@ -1565,7 +1531,7 @@ class GovRankingsJob(commands.Cog):
         bounty, span_note, unread = bounty_data(snapshot, bounty_span, romanians)
 
         # only players with something to rank can appear (all of them, for their level bracket), plus every ranked
-        # Romanian citizen for Top Mastery and the company top
+        # Romanian citizen for the company top
         await self._load_users([
             *(user_id for values in (damages, donations, bounty) for user_id, value in (values or {}).items() if value > 0),
             *(wealth or {}),
@@ -1585,7 +1551,7 @@ class GovRankingsJob(commands.Cog):
             | missing_that_matter(donations, users, DONATION_BRACKETS, DONATION_TOP)
             | missing_that_matter(bounty, users, ALL_LEVELS, BOUNTY_TOP)
             | missing_that_matter(wealth, users, ALL_LEVELS, WEALTH_TOP)
-            # any Romanian who failed to load could be missing from Top Mastery and the company top
+            # any Romanian who failed to load could be missing from the company top
             | {user_id for user_id in romanians if user_id not in users}
         )
         data = {
@@ -1594,7 +1560,6 @@ class GovRankingsJob(commands.Cog):
             "wealth": wealth,
             "bounty": bounty,
             "companies": companies,
-            "mastery": mastery_list(users, citizens) if romanians else None,
             "bounty_span": span_note,
         }
         warnings = {"players": len(missing), "battles": unread, "companies": unread_companies}
@@ -1658,7 +1623,6 @@ class GovRankingsJob(commands.Cog):
             "wealth": wealth,
             "bounty": bounty,
             "companies": companies,
-            "mastery": mastery_list(users, abroad),
             "bounty_span": span_note,
         }
         warnings = {**warnings, "players": len(missing), "battles": unread, "companies": unread_companies}
