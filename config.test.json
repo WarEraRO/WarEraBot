@@ -23,6 +23,7 @@
         "mu_challenge_tracker": { "minutes": 1 },
         "mu_contract_monitor": { "seconds": 30 },
         "mu_help_requests": { "minutes": 1 },
+        "mu_regen_sample": { "minutes_before_hour": 2 },
         "mu_transfers": { "hours": 1 },
         "order_tracker": { "minutes": 5 },
         "party_roles": { "hours": 1 },
