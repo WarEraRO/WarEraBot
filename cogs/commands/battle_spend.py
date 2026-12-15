@@ -478,8 +478,8 @@ def build_embeds(report: SpendReport, country_names: dict[str, str], country_cod
             if report.active and _number(side_data.get("moneyPool")) > 0:
                 lines.append(tr("battle_spend.bounty_pool", pool=format_whole(_number(side_data.get("moneyPool")))))
         elif not data.countries:
-            # a side whose bounty ran out loses its rate fields while its payouts stay [observed 2026-12-15],
-            # so "no bounty" is said only when nobody collected any either
+            # a side can show bounty payouts but no bountyEffectiveAt / rate (ended battle 6b1fc9e7…, attacker
+            # [observed 2026-12-15], cause unknown), so "no bounty" is said only when nobody collected any either
             lines.append(tr("battle_spend.no_bounty"))
         ledger = data.ledger
         if ledger is None:
