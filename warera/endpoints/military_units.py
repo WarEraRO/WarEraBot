@@ -3,7 +3,7 @@ from warera.endpoints.base import Endpoint, guarded
 
 
 class MilitaryUnitsAPI(Endpoint):
-    """`mu.*`, `muMember.getByMu`, MU `upgrade.getUpgradeByTypeAndEntity` and `tradingOrder.getPublicOrdersByOwner`."""
+    """`mu.*`, `muMember.getByMu`, `muLeague.getMuLeague`, MU `upgrade.getUpgradeByTypeAndEntity` and `tradingOrder.getPublicOrdersByOwner`."""
 
     @guarded()
     async def get(self, mu_id):
@@ -14,6 +14,19 @@ class MilitaryUnitsAPI(Endpoint):
     async def get_many(self, mu_ids):
         """Batched mu.getById: {muId: mu} for the ids that resolved."""
         return await self._get_keyed('mu.getById', mu_ids, lambda mu_id: {'muId': mu_id})
+
+    # muLeague.getMuLeague is not in the public OpenAPI spec (0.17.4-beta); the community explorer documents
+    # it (v0.28.3 MU league), and it may change without notice.
+    @guarded(dict)
+    async def get_leagues(self, mu_ids):
+        """Batched muLeague.getMuLeague: {muId: league board} of the current week for the ids that resolved.
+
+        A board is {yearWeek, weekEndsAt, rows, shares, placePots, league}: `rows` are the group's units
+        ({mu, rank, points, seats, isEligible, pot, division 0 = Bronze III .. 15 = Master, move up/stay/down}),
+        `shares` the asked unit's members ({user, points, share, isMember, reward {money, items}}). A unit
+        outside the league this week has no rows [observed 2026-11-16].
+        """
+        return await self._get_keyed('muLeague.getMuLeague', mu_ids, lambda mu_id: {'muId': mu_id})
 
     @guarded()
     async def get_all(self):

@@ -14,6 +14,7 @@ _NAPS_TABLE_NAME = config.get("DYNAMO_NAPS_TABLE", "warera-ro-discordbot_prod_na
 _GUILD_SETTINGS_TABLE_NAME = config.get("DYNAMO_GUILD_SETTINGS_TABLE", "warera-ro-discordbot_prod_guild_settings")
 _JOB_SUBSCRIPTIONS_TABLE_NAME = config.get("DYNAMO_JOB_SUBSCRIPTIONS_TABLE", "warera-ro-discordbot_prod_job_subscriptions")
 _CONTESTS_TABLE_NAME = config.get("DYNAMO_CONTESTS_TABLE", "warera-ro-discordbot_prod_contests")
+_BOT_STATE_TABLE_NAME = config.get("DYNAMO_BOT_STATE_TABLE", "warera-ro-discordbot_prod_bot_state")
 
 # Module-level cached resource to avoid re-creating sessions on every call
 _resource = None
@@ -54,6 +55,10 @@ def _job_subscriptions():
 
 def _contests():
     return _get_resource().Table(_CONTESTS_TABLE_NAME)
+
+
+def _bot_state():
+    return _get_resource().Table(_BOT_STATE_TABLE_NAME)
 
 
 def _parse_diplomacy_list(raw) -> List:
@@ -506,6 +511,29 @@ def delete_contest_rows(index_id: str, contest_id: str) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Bot state  (hash key: namespace, range key: record_id; `data` is the record as a JSON string,
+# as for contests). See utils.db.get_state.
+# ---------------------------------------------------------------------------
+
+def get_state(namespace: str, record_id: str) -> Optional[Dict]:
+    """One state record, or None."""
+    item = _bot_state().get_item(Key={"namespace": namespace, "record_id": record_id}).get("Item")
+    return json.loads(item["data"]) if item else None
+
+
+def save_state(namespace: str, record_id: str, data: Dict, updated_at: str) -> None:
+    """Put (overwrite) one state record with its ISO 8601 update time."""
+    _bot_state().put_item(
+        Item={"namespace": namespace, "record_id": record_id, "data": json.dumps(data), "updated_at": updated_at}
+    )
+
+
+def delete_state(namespace: str, record_id: str) -> None:
+    """Delete one state record (no error when it is missing)."""
+    _bot_state().delete_item(Key={"namespace": namespace, "record_id": record_id})
+
+
+# ---------------------------------------------------------------------------
 # Table provisioning
 # ---------------------------------------------------------------------------
 
@@ -516,9 +544,10 @@ def ensure_tables(
     guild_settings_table: str = _GUILD_SETTINGS_TABLE_NAME,
     job_subscriptions_table: str = _JOB_SUBSCRIPTIONS_TABLE_NAME,
     contests_table: str = _CONTESTS_TABLE_NAME,
+    bot_state_table: str = _BOT_STATE_TABLE_NAME,
     region: Optional[str] = None,
 ) -> bool:
-    """Ensure both users and diplomacies tables exist in DynamoDB.
+    """Ensure the bot's tables (users, diplomacies, NAPs, guild settings, job subscriptions, contests, bot state) exist in DynamoDB.
 
     Returns True if at least one table was confirmed/created.
     Returns False if AWS credentials are missing.
@@ -742,6 +771,38 @@ def ensure_tables(
             )
             client.get_waiter("table_exists").wait(
                 TableName=contests_table, WaiterConfig={"Delay": 2, "MaxAttempts": 25}
+            )
+            created_any = True
+        except ClientError as ce:
+            if ce.response.get("Error", {}).get("Code") == "ResourceInUseException":
+                created_any = True
+            else:
+                raise
+
+    # ------------------------------------------------------------------
+    # Bot state table  (hash key: namespace, range key: record_id)
+    # ------------------------------------------------------------------
+    try:
+        client.describe_table(TableName=bot_state_table)
+        created_any = True
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") != "ResourceNotFoundException":
+            raise
+        try:
+            client.create_table(
+                TableName=bot_state_table,
+                AttributeDefinitions=[
+                    {"AttributeName": "namespace", "AttributeType": "S"},
+                    {"AttributeName": "record_id", "AttributeType": "S"},
+                ],
+                KeySchema=[
+                    {"AttributeName": "namespace", "KeyType": "HASH"},
+                    {"AttributeName": "record_id", "KeyType": "RANGE"},
+                ],
+                BillingMode="PAY_PER_REQUEST",
+            )
+            client.get_waiter("table_exists").wait(
+                TableName=bot_state_table, WaiterConfig={"Delay": 2, "MaxAttempts": 25}
             )
             created_any = True
         except ClientError as ce:

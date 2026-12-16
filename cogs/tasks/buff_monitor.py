@@ -15,7 +15,7 @@ from discord.ext import commands, tasks
 from utils.api import warera
 from utils.db import init_db, find_api_id_by_display_name, find_api_id_by_discord_username, find_api_id_by_discord_id, get_api_ids_by_discord_id, save_user, get_job_subscribers, remove_job_subscription
 from utils.i18n import get_translator
-from utils.computational import is_economy_build
+from utils.computational import REGEN_BARS, REGEN_DIVIDED_BY, bar_overflows, is_economy_build  # noqa: F401 (re-exported)
 from cogs.tasks.fight_ready import ready_state
 from config import config, task_interval, task_interval_seconds, task_minutes_before_hour
 from datetime import datetime, timezone, timedelta, time as dt_time
@@ -35,11 +35,9 @@ EFFECTIVE_NOTIFY_MINUTES = NOTIFY_THRESHOLD_MINUTES
 # minutes before each hourly regen tick (on the hour, UTC) that regen_overflow runs,
 # from config.json task_intervals.regen_overflow (minutes_before_hour)
 REGEN_WARNING_LEAD_MINUTES = task_minutes_before_hour("regen_overflow")
-# the hourly-regenerating bars the warning covers, in the order the DM lists them (energy is left out
-# on purpose: user decision 2026-12-06); only pilled fighters are checked (see regen_overflow)
-REGEN_BARS = ("health", "hunger")
-# hourly regen = max / gameConfig user.regenDividedBy, used only when the API omits hourlyBarRegen
-REGEN_DIVIDED_BY = 10
+# REGEN_BARS (the bars the warning covers, in the order the DM lists them), REGEN_DIVIDED_BY and
+# bar_overflows live in utils.computational, shared with the MU daily report's regen-lost count;
+# only pilled fighters are checked (see regen_overflow)
 # job name and target of `/subscribe regen` in the job_subscriptions table; the WarEra player is the
 # one stored with the subscription (linked to the member's Discord account when they subscribed)
 REGEN_SUBSCRIPTION_JOB = "regen_overflow"
@@ -50,41 +48,6 @@ def format_bar_value(value: float) -> str:
     """Format a bar value with at most one decimal and no trailing ``.0`` (170.0 -> "170", 17.25 -> "17.2")."""
     rounded = round(float(value), 1)
     return str(int(rounded)) if rounded == int(rounded) else f"{rounded:.1f}"
-
-
-def bar_overflows(skills: dict, bars=REGEN_BARS) -> list[dict]:
-    """Return the bars that the next hourly regen would push over their max.
-
-    A bar overflows when ``currentBarValue + regen > total``; the regen above the max is lost, and a
-    bar already at (or over) its max loses the whole regen. The regen is the API's ``hourlyBarRegen``,
-    or ``total / REGEN_DIVIDED_BY`` when that is missing. Bars without a positive ``total`` or with
-    unreadable values are skipped, and a loss that rounds to 0 at one decimal does not count.
-
-    Args:
-        skills: The ``skills`` object of a ``user.getUserById`` record.
-        bars: The skill codes to check, in output order.
-
-    Returns:
-        One dict per overflowing bar, in ``bars`` order, with ``bar`` (skill code) and the floats
-        ``current``, ``max``, ``regen`` and ``lost``.
-    """
-    overflows = []
-    for bar in bars:
-        skill = skills.get(bar)
-        if not isinstance(skill, dict):
-            continue
-        try:
-            maximum = float(skill.get("total") or 0)
-            current = float(skill.get("currentBarValue") or 0)
-            regen = float(skill.get("hourlyBarRegen") or 0) or maximum / REGEN_DIVIDED_BY
-        except (TypeError, ValueError):
-            continue
-        if maximum <= 0 or regen <= 0:
-            continue
-        lost = round(min(regen, current + regen - maximum), 1)
-        if lost > 0:
-            overflows.append({"bar": bar, "current": current, "max": maximum, "regen": regen, "lost": lost})
-    return overflows
 
 
 class BuffMonitorJob(commands.Cog):

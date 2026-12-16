@@ -10,6 +10,11 @@ ECONOMY_SKILLS = ('energy', 'companies', 'management', 'leadership', 'production
 FIGHT_WEALTH_PARTS = ('money', 'items', 'equipments', 'weapons')
 # fight wealth tiers, highest first: (tier, minimum fight wealth)
 FIGHT_WEALTH_TIERS = (('gold', 15_000), ('silver', 10_000), ('bronze', 5_000), ('iron', 0))
+# the hourly-regenerating bars that regen warnings and regen-lost counts cover (energy is left out
+# on purpose: user decision 2026-12-06)
+REGEN_BARS = ("health", "hunger")
+# hourly regen = max / gameConfig user.regenDividedBy, used only when the API omits hourlyBarRegen
+REGEN_DIVIDED_BY = 10
 
 
 def triangular(n: int) -> int:
@@ -88,3 +93,38 @@ def fight_wealth(user: dict) -> dict | None:
 def fight_wealth_tier(value: float) -> str:
     """The FIGHT_WEALTH_TIERS tier ('gold', 'silver', 'bronze' or 'iron') of a fight wealth total."""
     return next((tier for tier, minimum in FIGHT_WEALTH_TIERS if value >= minimum), FIGHT_WEALTH_TIERS[-1][0])
+
+
+def bar_overflows(skills: dict, bars=REGEN_BARS) -> list[dict]:
+    """Return the bars that the next hourly regen would push over their max.
+
+    A bar overflows when ``currentBarValue + regen > total``; the regen above the max is lost, and a
+    bar already at (or over) its max loses the whole regen. The regen is the API's ``hourlyBarRegen``,
+    or ``total / REGEN_DIVIDED_BY`` when that is missing. Bars without a positive ``total`` or with
+    unreadable values are skipped, and a loss that rounds to 0 at one decimal does not count.
+
+    Args:
+        skills: The ``skills`` object of a ``user.getUserById`` record.
+        bars: The skill codes to check, in output order.
+
+    Returns:
+        One dict per overflowing bar, in ``bars`` order, with ``bar`` (skill code) and the floats
+        ``current``, ``max``, ``regen`` and ``lost``.
+    """
+    overflows = []
+    for bar in bars:
+        skill = skills.get(bar)
+        if not isinstance(skill, dict):
+            continue
+        try:
+            maximum = float(skill.get("total") or 0)
+            current = float(skill.get("currentBarValue") or 0)
+            regen = float(skill.get("hourlyBarRegen") or 0) or maximum / REGEN_DIVIDED_BY
+        except (TypeError, ValueError):
+            continue
+        if maximum <= 0 or regen <= 0:
+            continue
+        lost = round(min(regen, current + regen - maximum), 1)
+        if lost > 0:
+            overflows.append({"bar": bar, "current": current, "max": maximum, "regen": regen, "lost": lost})
+    return overflows

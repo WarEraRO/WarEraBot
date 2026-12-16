@@ -70,11 +70,12 @@ class Endpoint:
             return None
         return data if _accept(data, kind, allow_empty) else None
 
-    async def _get_keyed(self, procedure, keys, make_input, *, kind=dict, expected=(NotFoundError,)):
+    async def _get_keyed(self, procedure, keys, make_input, *, kind=dict, expected=(NotFoundError,), allow_empty=False):
         """Batched calls of `procedure`, one per distinct key: {key: data} for the calls that resolved.
 
-        `make_input(key)` builds each call's input. A failed call, or a result that is empty or not a
-        `kind`, leaves its key out, so callers can't tell "missing" from "failed", as before.
+        `make_input(key)` builds each call's input. A failed call, or a result that is not a `kind` or is
+        empty (kept with `allow_empty`), leaves its key out, so callers can't tell "missing" from "failed",
+        as before; with `allow_empty` an empty result is kept, so a missing key means a failed call.
         """
         keys = list(dict.fromkeys(keys))
         if not keys:
@@ -85,7 +86,7 @@ class Endpoint:
         for key, value in zip(keys, values):
             if isinstance(value, WarEraAPIError):
                 failures.append(value)
-            elif _accept(value, kind, False):
+            elif _accept(value, kind, allow_empty):
                 result[key] = value
         unexpected = [e for e in failures if not isinstance(e, expected) or isinstance(e, ProcedureNotFoundError)]
         if unexpected:
@@ -127,15 +128,17 @@ class Endpoint:
         log_failure(procedure, error)
         return items if partial and pages_read else None
 
-    async def _collect_since(self, procedure, input, created_after):
+    async def _collect_since(self, procedure, input, created_after, max_items=None):
         """Items created at or after `created_after` (ISO string) from a newest-first listing; None if any page fails.
 
-        Paging stops at the first older item, so a partial list never hides items.
+        Paging stops at the first older item, so a partial list never hides items. With `max_items`, paging
+        also stops once that many items were read; the result then holds at least `max_items` items only
+        when the cap cut the listing short before reaching `created_after`.
         """
         def reached_older(page_items):
             return any(str(item.get('createdAt') or '') < created_after for item in page_items)
 
-        items, error, _ = await self._pages(procedure, input, stop_page=reached_older)
+        items, error, _ = await self._pages(procedure, input, stop_page=reached_older, max_items=max_items)
         if error is not None:
             log_failure(procedure, error)
             return None

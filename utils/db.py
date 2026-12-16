@@ -2,6 +2,7 @@ import os
 import sqlite3
 from typing import Optional, Dict
 import json
+from datetime import datetime, timezone
 import utils.dynamo as dynamo
 from config import config, TEST_MODE
 
@@ -107,6 +108,18 @@ def init_db() -> None:
                 record_id TEXT NOT NULL,
                 data TEXT NOT NULL,
                 PRIMARY KEY (contest_id, record_id)
+            )
+            """
+        )
+        # generic per-feature state (see get_state): one JSON record per (namespace, record_id)
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bot_state (
+                namespace TEXT NOT NULL,
+                record_id TEXT NOT NULL,
+                data TEXT NOT NULL,
+                updated_at TEXT,
+                PRIMARY KEY (namespace, record_id)
             )
             """
         )
@@ -651,3 +664,57 @@ def get_mu_challenges() -> list[Dict]:
 def get_mu_challenge_units(challenge_id: str) -> Dict[str, Dict]:
     """Every MU record of one challenge, {mu_id: record}."""
     return _contest_rows(challenge_id)
+
+
+# Generic feature state, all in the `bot_state` table: one JSON record per (namespace, record_id), e.g.
+# ("mu_daily", <MU id>). A namespace belongs to one feature, and each record should have a single writer,
+# because save_state replaces the whole record.
+
+
+def get_state(namespace: str, record_id: str) -> Optional[Dict]:
+    """Return one stored state record, or None when it does not exist.
+
+    Args:
+        namespace: The feature that owns the record, e.g. ``"mu_daily"``.
+        record_id: The record's id within the namespace, e.g. an MU id.
+
+    Returns:
+        The record as saved by save_state, or None.
+    """
+    if _USE_DYNAMO:
+        return dynamo.get_state(namespace, record_id)
+    with _connect() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT data FROM bot_state WHERE namespace = ? AND record_id = ?", (namespace, record_id))
+        row = cur.fetchone()
+        return json.loads(row['data']) if row else None
+
+
+def save_state(namespace: str, record_id: str, data: Dict) -> None:
+    """Insert or replace one state record (the whole record) and stamp its update time (UTC, ISO 8601).
+
+    Args:
+        namespace: The feature that owns the record.
+        record_id: The record's id within the namespace.
+        data: A JSON-serializable dict.
+    """
+    updated_at = datetime.now(timezone.utc).isoformat()
+    if _USE_DYNAMO:
+        return dynamo.save_state(namespace, record_id, data, updated_at)
+    with _connect() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT OR REPLACE INTO bot_state (namespace, record_id, data, updated_at) VALUES (?, ?, ?, ?)",
+            (namespace, record_id, json.dumps(data), updated_at),
+        )
+        conn.commit()
+
+
+def delete_state(namespace: str, record_id: str) -> None:
+    """Delete one state record; a missing record is not an error."""
+    if _USE_DYNAMO:
+        return dynamo.delete_state(namespace, record_id)
+    with _connect() as conn:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM bot_state WHERE namespace = ? AND record_id = ?", (namespace, record_id))
+        conn.commit()

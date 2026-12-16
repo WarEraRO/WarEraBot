@@ -13,7 +13,7 @@ def _quoted(username):
 
 
 class UsersAPI(Endpoint):
-    """`user.*`, `search.searchAnything` and `inventory.fetchCurrentEquipment`.
+    """`user.*`, `search.searchAnything`, `inventory.fetchCurrentEquipment` and `league.getUserLeague`.
 
     `username_ids` maps every username resolved by an exact match to its user id, for the life of the
     process. find_by_name and find_many_by_name re-check the fetched username and drop an entry whose
@@ -56,6 +56,18 @@ class UsersAPI(Endpoint):
         region and location. Since v0.28.1 (2026-11-07) it is the official way to read skills.
         """
         return await self._get_keyed('user.getUserById', user_ids, lambda uid: {'userId': uid})
+
+    # league.getUserLeague is not in the public OpenAPI spec (0.17.4-beta); the community explorer documents
+    # it (v0.28.2 player league), and it may change without notice.
+    @guarded(dict)
+    async def get_leagues(self, user_ids):
+        """Batched league.getUserLeague: {userId: league board} of the current week for the ids that resolved.
+
+        A board is {yearWeek, weekEndsAt, league, me {points, rank}, rows [{user, rank, points, isEligible}],
+        placeRewards [{money, case1, case2, hasBadge} or None]}; `rows` are the ~10 players of the group, so
+        one board answers for all of them [observed 2026-11-16].
+        """
+        return await self._get_keyed('league.getUserLeague', user_ids, lambda uid: {'userId': uid})
 
     @guarded(dict)
     async def get_equipment_many(self, user_ids):
