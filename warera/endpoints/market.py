@@ -32,6 +32,33 @@ class MarketAPI(Endpoint):
                                    partial=True, stop_page=lambda items: _page_ends_before(items, created_after))
 
     @guarded()
+    async def get_user_transactions_since(self, user_id, transaction_type, created_after):
+        """A user's transactions of one type (or a list of types) created at or after `created_after` (ISO string).
+
+        Newest first; requires an API key. Unlike `get_user_transactions`, None if any page fails, so a
+        result is never cut short. `created_after` must use the API's format (`2026-12-16T19:03:49.646Z`),
+        because items are compared to it as strings.
+        """
+        return await self._collect_since('transaction.getPaginatedTransactions',
+                                         {'userId': user_id, 'transactionType': transaction_type, 'limit': 100},
+                                         created_after)
+
+    @guarded(dict)
+    async def get_recent_sales_many(self, item_codes, limit=5):
+        """The latest market sales of each item code, in one batched request: {itemCode: [transaction, ...]}.
+
+        Sales are `itemMarket` (equipment, quantity 1) and `trading` (stackable goods) transactions, newest
+        first, at most `limit` per code; each has `money` (total paid) and `quantity`. The type filter
+        matters: without it, `itemCode` also matches dismantles that produced that item. A code that was
+        never sold maps to []; a failed call leaves its code out. Requires an API key.
+        """
+        pages = await self._get_keyed(
+            'transaction.getPaginatedTransactions', item_codes,
+            lambda code: {'itemCode': code, 'transactionType': ['itemMarket', 'trading'], 'limit': limit},
+            allow_empty=True)
+        return {code: list(page.get('items') or []) for code, page in pages.items()}
+
+    @guarded()
     async def get_mu_transactions(self, mu_id, transaction_type, created_after):
         """An MU's transactions of one type (or a list of types) created at or after `created_after` (ISO string).
 

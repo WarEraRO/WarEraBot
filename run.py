@@ -118,6 +118,7 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.commands.contests")
         await self.load_extension("cogs.commands.mu_challenge")
         await self.load_extension("cogs.commands.battle_spend")
+        await self.load_extension("cogs.commands.pill_dismantles")
 
         await self.load_extension("cogs.commands.toggle_event")
 

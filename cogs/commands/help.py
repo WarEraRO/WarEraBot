@@ -34,6 +34,7 @@ _COMMAND_IDS: List[str] = [
     "mu_pill_plan",
     "fight_wealth",
     "progression",
+    "pill_dismantles",
     "economy",
     "mu_order_alignment",
     "player_alignment",

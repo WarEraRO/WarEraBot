@@ -535,6 +535,10 @@
                 "name": "/progression [player]",
                 "desc": "Pașii următori pentru contul tău WarEra sau al altui jucător: următoarea acțiune pentru companii (schimbarea produsului, construcție, creșterea skill-ului Companii sau Automated Engine, cu materialele și costul lor la piață), companiile tale cu depozitele lor, Producția, Energia și Antreprenoriatul cu ce să cumperi în continuare din ordinea de skill-uri (calculată cu calculatorul de build economic, fără să fie nevoie de resetare), plus o listă de făcut (recompensa zilnică, misiuni, job, depozit plin, MU, partid). Companiile urmează ghidul economic al lui BuhDeuce: build-urile de economie trec de cele 6 companii cu AE5 din ghidul românesc și ajung la 12 companii cu AE7 până la nivelul 50; build-urile de luptă se opresc la cele 6 companii cu AE6 ale căii de război. Ești găsit după contul legat, apoi după nickname. Doar tu vezi răspunsul."
             },
+            "pill_dismantles": {
+                "name": "/pill_dismantles [player]",
+                "desc": "Doar în debuff-ul pastilei jucătorului: fiecare obiect dezmembrat în buff-ul dinaintea lui (buff-ul e calculat din momentul în care se termină debuff-ul), grupat pe obiect, cu statisticile lui. Fiecare obiect are prețul mediu al ultimelor 5 vânzări de pe piață (fără statistici), la fel și deșeurile primite. Coloane: Cost = buc × preț, Înapoi = deșeuri × prețul lor, Net = Înapoi − Cost, plus un rând de total. Uneltele și deșeurile de unelte nu se pot vinde, așa că apar cu — și rămân în afara totalurilor. `player` e orice nume de jucător WarEra; fără el, jucătorul tău e căutat după contul legat, apoi după nickname. Raportul e postat pe canal; mesaje precum \"nu e în debuff\" le vezi doar tu."
+            },
             "fight_wealth": {
                 "name": "/fight_wealth military_unit",
                 "desc": "Averea de luptă a fiecărui membru dintr-o unitate militară configurată (cu sugestii): bani, iteme, echipament și arme, fără companii. Membrii sunt ordonați de la cel mai bogat și grupați pe niveluri: AUR ≥15K, ARGINT 10K–15K, BRONZ 5K–10K, FIER <5K. Raportul zilnic pentru liderii MU arată câți membri are fiecare nivel și cele mai bogate nume din fiecare."
@@ -1200,6 +1204,29 @@
         "footer": "Model: economic-build-warera.netlify.app cu oferte de job live, companiile tale și prețurile pieței · o resetare mută toate punctele, inclusiv cele de luptă · Management și Automated Engine nu sunt incluse",
         "paused": "⏸️ /economy este oprită temporar. WarEra v0.27 a eliminat piața de joburi și skill-ul Entrepreneurship pe care se baza acest calculator. Va reveni după ce este refăcută pentru angajați și manageri."
     },
+    "pill_dismantles": {
+        "title": "🧪 Dezmembrate în buff-ul pastilei — {player}",
+        "window": "Buff pastilă **{start} → {end}** ({tz}) · obiecte dezmembrate: **{count}**",
+        "col": {
+            "item": "Obiect",
+            "qty": "Buc",
+            "price": "Preț",
+            "spent": "Cost",
+            "scraps": "Deșeuri",
+            "back": "Înapoi",
+            "net": "Net",
+            "total": "Total"
+        },
+        "scrap_price": "♻️ `{scrap}` se vinde cu {price} bucata",
+        "unknown_price": "— = nu s-a vândut niciodată pe piață, deci nu are preț (uneltele și deșeurile de unelte nu se pot vinde); lăsat în afara totalurilor.",
+        "footer": "Preț = media ultimelor {sample} vânzări ale obiectului, fără statistici · Cost = buc × preț · Înapoi = deșeuri × prețul lor · Net = Înapoi − Cost",
+        "self_not_found": "Nu ți-am găsit jucătorul WarEra. Rulează din nou comanda cu `player:` și numele tău din joc sau spune pe chat că nu ai contul legat.",
+        "player_not_found": "Niciun jucător WarEra nu se numește **{name}**. Verifică scrierea (contează literele mari și mici).",
+        "unavailable": "Nu am putut citi datele jocului acum. Încearcă din nou peste un minut.",
+        "in_buff": "**{player}** e încă în buff-ul pastilei (până la {at} {tz}). Comanda merge doar în debuff-ul care urmează.",
+        "no_debuff": "**{player}** nu e în debuff-ul pastilei. Comanda merge doar în debuff, pentru ce s-a dezmembrat în buff-ul dinaintea lui.",
+        "none": "**{player}** nu a dezmembrat nimic în buff-ul pastilei ({start} → {end}, {tz})."
+    },
     "progression": {
         "self_not_found": "Nu ți-am găsit jucătorul WarEra. Rulează din nou comanda cu `player:` și numele tău din joc sau spune pe chat că nu ai contul legat.",
         "player_not_found": "Niciun jucător WarEra nu se numește **{name}**. Verifică scrierea (contează literele mari și mici).",
@@ -1791,6 +1818,10 @@
                 "companies": "Pentru câte companii păstrezi puncte în Companii (implicit: limita ta actuală)",
                 "player": "Numele din joc al jucătorului (implicit: tu)"
             }
+        },
+        "pill_dismantles": {
+            "description": "Obiectele dezmembrate de un jucător în ultimul buff de pastilă, cu valoarea de piață (în debuff).",
+            "params": {"player": "Numele din joc al jucătorului (implicit: tu)"}
         },
         "progression": {
             "description": "Arată pașii următori pentru contul tău WarEra: puncte de skill, companii și ce ai de făcut.",
