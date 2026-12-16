@@ -27,11 +27,19 @@ the monthly article sums every battle that ended in the month (battleRanking dam
 2026-11-04), and both reports read bounty per ended battle (money ranking, then the earners' loot summaries).
 A tracker reads newly ended battles every 15 minutes into an in-memory cache, so a report only fetches what is
 left; after a restart the tracker catches up, or the report reads the rest itself.
+
+Since 2026-12-16 the articles follow the government's illustrated layout (its articles of 2026-12-14): no text
+title, a banner on top of each article, an image heading each section, each level bracket, podium place, MU league
+tier and MU division between its banner and a closing image, colored badges for the MU league moves and a footer
+image. Every image URL comes from config.json gov_article_images (user decision); a missing one falls back to the
+earlier text heading. The old titles only name the .html files, in ASCII (article_filename; user decision).
 """
 import asyncio
 import io
 import logging
+import re
 import time
+import unicodedata
 from datetime import datetime, time as dt_time, timedelta, timezone
 
 import discord
@@ -43,7 +51,7 @@ from utils.api import warera
 from utils.common import get_government_rankings_channel, to_local
 from utils.computational import fight_percent, is_economy_build
 from utils.db import get_api_ids_by_discord_id
-from utils.htmlify import convert as htmlify
+from utils.htmlify import RULE, badge, bold, convert as htmlify, image, numbered
 from utils.i18n import Translator
 
 logger = logging.getLogger(__name__)
@@ -99,6 +107,11 @@ PODIUM_PLACE_KEYS = ("first", "second", "third")
 MU_DIVISIONS = tuple(
     f"{tier} {step}" for tier in ("Bronze", "Silver", "Gold", "Platinum", "Diamond") for step in ("III", "II", "I")
 ) + ("Master",)
+# the MU league tiers, highest first: the first word of a MU_DIVISIONS name, and the keys of
+# config.json gov_article_images.mu_leagues
+MU_TIERS = ("Master", "Diamond", "Platinum", "Gold", "Silver", "Bronze")
+# the badge color (utils.htmlify.badge) of each MU league move (muLeague row `move`)
+MOVE_BADGES = {"up": "green", "stay": "gray", "down": "red"}
 # rankingSnapshot.getHistory range read for the MU article's weekly deltas: the base day is up to 7 days back,
 # the edge of "7d", so a longer range costs nothing more and can't miss it
 HISTORY_RANGE = "30d"
@@ -534,6 +547,64 @@ def format_number(value: float) -> str:
     return f"{value:,.2f}".rstrip("0").rstrip(".")
 
 
+def article_image(*path: str) -> str | None:
+    """The image URL at `path` in config.json gov_article_images (e.g. "sections", "damage"), or None when unset."""
+    node = config.get("gov_article_images")
+    for key in path:
+        node = node.get(key) if isinstance(node, dict) else None
+    return node if isinstance(node, str) and node else None
+
+
+def article_filename(title: str, fallback: str) -> str:
+    """The ASCII .html file name of an article titled `title` (the titles only name the files since 2026-12-16).
+
+    Diacritics are dropped (Ș → S, Ă → A), characters other than letters, digits, ".", "_" and "-" removed, " - "
+    joined to "-" and spaces made "_": "[RO-GOV] TOPUL SĂPTĂMÂNII 14.12 - 20.12" becomes
+    "RO-GOV_TOPUL_SAPTAMANII_14.12-20.12.html". `fallback` (no extension) names the file when nothing is left.
+    """
+    ascii_title = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode("ascii")
+    name = re.sub(r"[^A-Za-z0-9 ._-]", "", ascii_title)
+    name = re.sub(r"\s*-\s*", "-", name.strip())
+    name = re.sub(r"\s+", "_", name).strip("._-")
+    return f"{name or fallback}.html"
+
+
+def _header_lines(key: str) -> list[str]:
+    """An article's top banner (gov_article_images.headers[`key`]) and a blank line, or nothing when it is unset."""
+    url = article_image("headers", key)
+    return [image(url), ""] if url else []
+
+
+def _section_lines(tr: Translator, image_key: str, title_key: str) -> list[str]:
+    """A section's opening: a rule and its image (gov_article_images.sections[`image_key`]).
+
+    Without the image, the section's text title `title_key`, which utils.htmlify turns into a rule and a heading.
+    """
+    url = article_image("sections", image_key)
+    return [RULE, image(url)] if url else [tr(title_key)]
+
+
+def _group_lines(banner: str | None, fallback: list[str], body: list[str]) -> list[str]:
+    """One group of a section (level bracket, podium place, MU league tier or MU), then a blank line.
+
+    With a `banner` URL the `body` lines go between the banner and the closing image (gov_article_images.group_end,
+    left out when unset); without one they follow the `fallback` lines, the group's earlier text heading.
+    """
+    if banner is None:
+        return fallback + body + [""]
+    end = article_image("group_end")
+    return [image(banner)] + body + ([image(end)] if end else []) + [""]
+
+
+def _positions(lines: list[str]) -> list[str]:
+    """Player entry lines (`- …`, best first) as numbered list items (utils.htmlify.numbered; user decision 2026-12-16).
+
+    The article then shows each player's position instead of a bullet. Only real entries are passed here: the
+    nobody and unavailable lines stay bullets.
+    """
+    return [numbered(line[2:]) if line.startswith("- ") else line for line in lines]
+
+
 def _entry(tr: Translator, key: str, places: dict[str, str] | None, user_id: str, **values) -> str:
     """A player line: `key`, or `key_abroad` with the player's citizenship when `places` is given."""
     if places is None:
@@ -553,18 +624,18 @@ def _simple_top(
     limit: int,
     places: dict[str, str] | None = None,
 ) -> list[str]:
-    """`- url → value` lines of the `limit` highest values (shown by _shown_value), or the nobody/unavailable line."""
+    """Numbered `url → value` lines of the `limit` highest values (_shown_value), or the nobody/unavailable line."""
     if values is None:
         return [tr("gov_weekly_ranking.unavailable")]
     top = bracket_top(values, users, 0, None, limit)
-    return [
+    return _positions([
         _entry(tr, "top_entry", places, user_id, value=_shown_value(value))
         for user_id, _, value in top
-    ] or [tr("gov_weekly_ranking.nobody")]
+    ]) or [tr("gov_weekly_ranking.nobody")]
 
 
 def _bracket_header(tr: Translator, start: int, end: int | None, label: str) -> str:
-    """The `- Level 6-15 [label]:` header of one level bracket (utils.htmlify makes it a subheading)."""
+    """The `- Level 6-15 [label]:` header of a level bracket without a banner (utils.htmlify makes it a subheading)."""
     levels = f"{start}-{end}" if end is not None else f"{start}+"
     return tr("gov_weekly_ranking.bracket", levels=levels, label=tr(f"gov_weekly_ranking.brackets.{label}"))
 
@@ -577,24 +648,24 @@ def _bracket_lines(
     limit: int,
     places: dict[str, str] | None = None,
 ) -> list[str]:
-    """Each bracket's header and `- url (level) → value` lines of its `limit` highest values (damage, donations).
+    """Each bracket's group (_group_lines) of numbered `url (level) → value` lines of its `limit` highest values.
 
-    A bracket shows the nobody line when nobody in it has a positive value, and every bracket the unavailable
-    line when the values could not be loaded. Players missing from `users` are left out, since their level is
-    unknown (missing_that_matter warns about them).
+    A bracket (damage or donations) opens with its banner (gov_article_images.brackets[label]), else with its
+    `- Level …` header. It shows the nobody line when nobody in it has a positive value, and every bracket the
+    unavailable line when the values could not be loaded. Players missing from `users` are left out, since their
+    level is unknown (missing_that_matter warns about them).
     """
     lines = []
     for start, end, label in brackets:
-        lines.append(_bracket_header(tr, start, end, label))
         if values is None:
-            lines.append(tr("gov_weekly_ranking.unavailable"))
+            body = [tr("gov_weekly_ranking.unavailable")]
         else:
             top = bracket_top(values, users, start, end, limit)
-            lines += [
+            body = _positions([
                 _entry(tr, "entry", places, user_id, level=level, value=_shown_value(value))
                 for user_id, level, value in top
-            ] or [tr("gov_weekly_ranking.nobody")]
-        lines.append("")
+            ]) or [tr("gov_weekly_ranking.nobody")]
+        lines += _group_lines(article_image("brackets", label), [_bracket_header(tr, start, end, label)], body)
     return lines
 
 
@@ -630,17 +701,21 @@ def _podium_lines(
     podium: dict[int, list[tuple[str, float, float]]] | None,
     places: dict[str, str] | None,
 ) -> list[str]:
-    """Each podium place's label and `- url → points, prize` lines (league_podium), or the unavailable line."""
+    """Each podium place's group of numbered `url → points, prize` lines (league_podium), or the unavailable line.
+
+    A place opens with its banner (gov_article_images.podium[first/second/third]), else with its text label.
+    """
     if podium is None:
         return [tr("gov_weekly_ranking.unavailable"), ""]
     lines = []
     for place in range(1, PODIUM_PLACES + 1):
-        lines.append(tr(f"gov_weekly_ranking.podium_places.{PODIUM_PLACE_KEYS[place - 1]}"))
-        lines += [
+        key = PODIUM_PLACE_KEYS[place - 1]
+        # numbered by league damage within the place (user decision 2026-12-16)
+        body = _positions([
             _entry(tr, "podium_entry", places, user_id, points=_shown_value(points), money=_shown_value(money))
             for user_id, points, money in podium.get(place, [])
-        ] or [tr("gov_weekly_ranking.nobody")]
-        lines.append("")
+        ]) or [tr("gov_weekly_ranking.nobody")]
+        lines += _group_lines(article_image("podium", key), [tr(f"gov_weekly_ranking.podium_places.{key}")], body)
     return lines
 
 
@@ -649,26 +724,33 @@ def _company_lines(
     companies: list[tuple[str, str, str, str, float]] | None,
     places: dict[str, str] | None,
 ) -> list[str]:
-    """Numbered `- 1. owner url → company (good) → profit/day` lines of _company_top entries, or nobody/unavailable."""
+    """Numbered `owner url → company (good) → profit/day` lines of _company_top entries, or nobody/unavailable."""
     if companies is None:
         return [tr("gov_weekly_ranking.unavailable")]
-    return [
+    return _positions([
         _entry(
-            tr, "company_entry", places, owner, rank=rank, company=name,
+            tr, "company_entry", places, owner, company=name,
             item=tr(f"damage.products.{item}"), value=_shown_value(profit),
         )
-        for rank, (_, owner, name, item, profit) in enumerate(companies, 1)
-    ] or [tr("gov_weekly_ranking.nobody")]
+        for _, owner, name, item, profit in companies
+    ]) or [tr("gov_weekly_ranking.nobody")]
 
 
 def _footer_lines(tr: Translator, texts: str, now: datetime, span: dict) -> list[str]:
+    """An article's ending: the compiled-on note, a rule, the signature and date, then a rule and the footer image.
+
+    The footer image is gov_article_images.footer; the last rule is left out with it when it is unset.
+    """
     date_format = tr("gov_weekly_ranking.date_format")
-    return [
+    lines = [
         tr(f"{texts}.compiled", date=tr.strftime(to_local(now), date_format), **span),
         "",
+        RULE,
         tr("gov_weekly_ranking.signature"),
         tr.strftime(to_local(now), date_format),
     ]
+    footer = article_image("footer")
+    return lines + ["", RULE, image(footer)] if footer else lines
 
 
 def _week_span(week: datetime) -> dict:
@@ -701,8 +783,10 @@ def build_article(
 ) -> str:
     """The Romania article text of one period, compiled at `now`.
 
-    `texts` is the period's locale namespace (WEEKLY_TEXTS or MONTHLY_TEXTS) for the title, subtitles, notes,
-    warnings and footer, and `span` its placeholders (_week_span or month_span). `data` holds the period's
+    The article opens with the period's banner (gov_article_images.headers "romania" or "monthly"), not a title.
+    `texts` is the period's locale namespace (WEEKLY_TEXTS or MONTHLY_TEXTS) for the section titles used without
+    an image, subtitles, notes, warnings and footer, and `span` its placeholders (_week_span or month_span).
+    `data` holds the period's
     values, each None when it could not be loaded (its section then says so):
     "damages", "donations", "wealth", "bounty" ({user id: value}), "companies" (_company_top entries),
     "bounty_span" ((battles, records, start, end) or None) and, weekly only, "podium" (league_podium; the section
@@ -712,13 +796,13 @@ def build_article(
     positive count puts a delete-before-publishing warning at the top.
     """
     lines = _warning_lines(tr, texts, warnings)
-    lines += [tr(f"{texts}.title", **span), ""]
+    lines += _header_lines("monthly" if texts == MONTHLY_TEXTS else "romania")
 
-    lines += [tr("gov_weekly_ranking.damage_title"), tr("gov_weekly_ranking.damage_subtitle", count=DAMAGE_TOP)]
+    lines += _section_lines(tr, "damage", "gov_weekly_ranking.damage_title")
     lines += _bracket_lines(tr, DAMAGE_BRACKETS, data["damages"], users, DAMAGE_TOP)
 
     donations = data["donations"]
-    lines += [tr("gov_weekly_ranking.donations_title"), tr("gov_weekly_ranking.donations_subtitle", count=DONATION_TOP)]
+    lines += _section_lines(tr, "donations", "gov_weekly_ranking.donations_title")
     lines += _bracket_lines(tr, DONATION_BRACKETS, donations, users, DONATION_TOP)
     lines.append(tr("gov_weekly_ranking.built_different"))
     best = built_different(donations, users) if donations is not None else None
@@ -734,7 +818,7 @@ def build_article(
         ))
     lines.append("")
 
-    lines += [tr(f"{texts}.bounty_title"), tr(f"{texts}.bounty_subtitle")]
+    lines += _section_lines(tr, "bounty", f"{texts}.bounty_title") + [tr(f"{texts}.bounty_subtitle")]
     lines += _bounty_lines(tr, texts, data, users, None) + [""]
     lines += _player_tail_lines(tr, texts, data, users, None, "")
     lines += _footer_lines(tr, texts, now, span)
@@ -756,12 +840,15 @@ def _player_tail_lines(
     """
     lines = []
     if "podium" in data:
-        lines += [tr("gov_weekly_ranking.podium_title"), tr(f"gov_weekly_ranking.podium_subtitle{suffix}")]
+        lines += _section_lines(tr, "leagues", "gov_weekly_ranking.podium_title")
+        lines += [tr(f"gov_weekly_ranking.podium_subtitle{suffix}")]
         lines += _podium_lines(tr, data["podium"], places)
         lines[-1:-1] = [tr("gov_weekly_ranking.podium_note")]
-    lines += [tr("gov_weekly_ranking.wealth_title"), tr(f"gov_weekly_ranking.wealth_subtitle{suffix}")]
+    lines += _section_lines(tr, "wealth", "gov_weekly_ranking.wealth_title")
+    lines += [tr(f"gov_weekly_ranking.wealth_subtitle{suffix}")]
     lines += _simple_top(tr, data["wealth"], users, WEALTH_TOP, places) + [""]
-    lines += [tr("gov_weekly_ranking.companies_title"), tr(f"gov_weekly_ranking.companies_subtitle{suffix}", count=COMPANY_TOP)]
+    lines += _section_lines(tr, "companies", "gov_weekly_ranking.companies_title")
+    lines += [tr(f"gov_weekly_ranking.companies_subtitle{suffix}", count=COMPANY_TOP)]
     lines += _company_lines(tr, data["companies"], places) + [tr("gov_weekly_ranking.companies_note"), ""]
     return lines
 
@@ -778,19 +865,19 @@ def build_diaspora_article(
 ) -> str:
     """The diaspora article text: like build_article without Built Different, each player shown with `places[user id]`.
 
-    `data` holds the same keys as build_article's, each None when unavailable; donations are the diaspora's
-    donations to Romania. `warnings` may also hold "discord" (the server's member list could not be read) and
-    "mus" (configured MUs that failed to load).
+    It opens with the diaspora banner (gov_article_images.headers "diaspora") and the intro. `data` holds the same
+    keys as build_article's, each None when unavailable; donations are the diaspora's donations to Romania.
+    `warnings` may also hold "discord" (the server's member list could not be read) and "mus" (configured MUs that
+    failed to load).
     """
     lines = _warning_lines(tr, texts, warnings)
-    lines += [tr(f"{texts}.diaspora_title", **span), tr("gov_weekly_ranking.diaspora_intro"), ""]
+    lines += _header_lines("diaspora") + [tr("gov_weekly_ranking.diaspora_intro"), ""]
 
-    lines += [tr("gov_weekly_ranking.damage_title"), tr("gov_weekly_ranking.damage_subtitle", count=DAMAGE_TOP)]
+    lines += _section_lines(tr, "damage", "gov_weekly_ranking.damage_title")
     lines += _bracket_lines(tr, DAMAGE_BRACKETS, data["damages"], users, DAMAGE_TOP, places)
-    lines += [tr("gov_weekly_ranking.donations_title"),
-              tr("gov_weekly_ranking.donations_subtitle_diaspora", count=DONATION_TOP)]
+    lines += _section_lines(tr, "donations", "gov_weekly_ranking.donations_title")
     lines += _bracket_lines(tr, DONATION_BRACKETS, data["donations"], users, DONATION_TOP, places)
-    lines += [tr(f"{texts}.bounty_title"), tr(f"{texts}.bounty_subtitle_diaspora")]
+    lines += _section_lines(tr, "bounty", f"{texts}.bounty_title") + [tr(f"{texts}.bounty_subtitle_diaspora")]
     lines += _bounty_lines(tr, texts, data, users, places) + [""]
     lines += _player_tail_lines(tr, texts, data, users, places, "_diaspora")
     lines += _footer_lines(tr, texts, now, span)
@@ -812,11 +899,16 @@ def build_mu_article(
     unread). `warnings` counts "mus" (configured MUs that failed to load), "leagues" (loaded MUs whose league could
     not be read) and "history" (loaded MUs whose bounty or contract gain is unknown). MUs are shown by their URL,
     which the game renders with the MU's in-game name.
+
+    The article opens with the MU banner (gov_article_images.headers "mu") and the bold intro. The situation is
+    grouped by league tier under the tier banners (mu_leagues; MUs with an unknown division last, without one),
+    league moves are colored badges (MOVE_BADGES), and each MU's league money sits under its division banner
+    (mu_divisions).
     """
     mus, leagues = week["mus"], week["leagues"]
     nobody = [tr("gov_weekly_ranking.nobody")]
     lines = _warning_lines(tr, MU_TEXTS, warnings)
-    lines += [tr(f"{MU_TEXTS}.title", **span), tr(f"{MU_TEXTS}.intro"), ""]
+    lines += _header_lines("mu") + [bold(tr(f"{MU_TEXTS}.intro")), ""]
 
     def url(mu_id: str) -> str:
         return MU_URL.format(mu_id)
@@ -833,16 +925,29 @@ def build_mu_article(
     def members_of(mu_id: str) -> int:
         return len(mus[mu_id].get("members") or [])
 
-    # situation: highest division first, then the most members
+    def tier_of(mu_id: str) -> str | None:
+        """The MU's league tier (MU_TIERS), None when its division is unknown."""
+        name = division_name(division_of(mu_id))
+        return name.split()[0] if name else None
+
+    def situation_entry(mu_id: str) -> str:
+        return tr(
+            f"{MU_TEXTS}.situation_entry", url=url(mu_id),
+            division=division_name(division_of(mu_id)) or tr(f"{MU_TEXTS}.no_division"),
+            members=tr.plural("gov_weekly_ranking.members", members_of(mu_id)),
+        )
+
+    # situation: highest division first, then the most members, grouped by league tier
     order = sorted(mus, key=lambda mu_id: (-division_of(mu_id), -members_of(mu_id), mu_id))
-    lines += [tr(f"{MU_TEXTS}.situation_title"), tr(f"{MU_TEXTS}.situation_subtitle")]
-    lines += [
-        tr(f"{MU_TEXTS}.situation_entry", url=url(mu_id),
-           division=division_name(division_of(mu_id)) or tr(f"{MU_TEXTS}.no_division"),
-           members=tr.plural("gov_weekly_ranking.members", members_of(mu_id)))
-        for mu_id in order
-    ] or nobody
-    lines.append("")
+    lines += _section_lines(tr, "mu_situation", f"{MU_TEXTS}.situation_title")
+    lines += [tr(f"{MU_TEXTS}.situation_subtitle")]
+    for tier in MU_TIERS:
+        group = [situation_entry(mu_id) for mu_id in order if tier_of(mu_id) == tier]
+        if group:
+            lines += _group_lines(article_image("mu_leagues", tier), [bold(tier)], group)
+    unplaced = [situation_entry(mu_id) for mu_id in order if tier_of(mu_id) is None]
+    if unplaced or not order:
+        lines += (unplaced or nobody) + [""]
 
     def ranked(values: dict[str, float | None]) -> list[str]:
         shown = sorted(((mu_id, value) for mu_id, value in values.items() if value and value > 0),
@@ -855,15 +960,19 @@ def build_mu_article(
     damages = {
         mu_id: ((mu.get("rankings") or {}).get("muWeeklyDamages") or {}).get("value") for mu_id, mu in mus.items()
     }
-    lines += [tr(f"{MU_TEXTS}.damage_title"), tr(f"{MU_TEXTS}.damage_subtitle")] + ranked(damages) + [""]
-    for kind, ranking_type in (("bounty", "muBounty"), ("contracts", "muMercenaryEarnings")):
-        lines += [tr(f"{MU_TEXTS}.{kind}_title"), tr(f"{MU_TEXTS}.{kind}_subtitle")]
+    lines += _section_lines(tr, "mu_damage", f"{MU_TEXTS}.damage_title")
+    lines += [tr(f"{MU_TEXTS}.damage_subtitle")] + ranked(damages) + [""]
+    # the MU bounty section shares the players' bounty image
+    for kind, ranking_type, image_key in (
+        ("bounty", "muBounty", "bounty"), ("contracts", "muMercenaryEarnings", "mu_contracts"),
+    ):
+        lines += _section_lines(tr, image_key, f"{MU_TEXTS}.{kind}_title") + [tr(f"{MU_TEXTS}.{kind}_subtitle")]
         gains = {
             mu_id: mu_gain(mu, week[kind].get(mu_id), ranking_type, week["base_day"]) for mu_id, mu in mus.items()
         }
         lines += ranked(gains) + [""]
 
-    lines += [tr(f"{MU_TEXTS}.league_title"), tr(f"{MU_TEXTS}.league_subtitle")]
+    lines += _section_lines(tr, "mu_league", f"{MU_TEXTS}.league_title") + [tr(f"{MU_TEXTS}.league_subtitle")]
     money_lines = []
     # highest division first, then the best place
     in_league = sorted(
@@ -873,19 +982,22 @@ def build_mu_article(
     for mu_id in in_league:
         row, board = league_row(mu_id), leagues[mu_id]
         move = row.get("move")
+        division = division_name(row.get("division"))
         lines.append(tr(
             f"{MU_TEXTS}.league_entry", url=url(mu_id), rank=row.get("rank"),
             size=(board.get("league") or {}).get("membersCount") or len(board.get("rows") or []),
-            division=division_name(row.get("division")) or tr(f"{MU_TEXTS}.no_division"),
-            move=tr(f"{MU_TEXTS}.move_{move}") if move in ("up", "stay", "down") else "?",
+            division=division or tr(f"{MU_TEXTS}.no_division"),
+            move=badge(MOVE_BADGES[move], tr(f"{MU_TEXTS}.move_{move}")) if move in MOVE_BADGES else "?",
         ))
-        money_lines.append(tr(
+        header = bold(tr(
             f"{MU_TEXTS}.money_header", url=url(mu_id), value=_shown_value((row.get("pot") or {}).get("money") or 0),
         ))
-        money_lines += [
+        earners = _positions([
             tr(f"{MU_TEXTS}.money_entry", url=USER_URL.format(user_id), value=_shown_value(money))
             for user_id, money in league_earners(board, MU_LEAGUE_MEMBERS_TOP)
-        ] or nobody
+        ]) or nobody
+        banner = article_image("mu_divisions", division) if division else None
+        money_lines += _group_lines(banner, [], [header] + earners)
     # MUs whose league couldn't be read are counted by the "leagues" warning, not shown as outside the league
     outside = sorted(mu_id for mu_id in mus if mu_id in leagues and not league_row(mu_id))
     lines += [tr(f"{MU_TEXTS}.league_outside", url=url(mu_id)) for mu_id in outside]
@@ -893,16 +1005,20 @@ def build_mu_article(
         lines += nobody
     money_lines = money_lines or nobody
     lines += [""]
-    lines += [tr(f"{MU_TEXTS}.money_title"), tr(f"{MU_TEXTS}.money_subtitle", count=MU_LEAGUE_MEMBERS_TOP)]
+    lines += _section_lines(tr, "mu_money", f"{MU_TEXTS}.money_title")
+    lines += [tr(f"{MU_TEXTS}.money_subtitle", count=MU_LEAGUE_MEMBERS_TOP)]
     lines += money_lines + [tr(f"{MU_TEXTS}.league_note"), ""]
     lines += _footer_lines(tr, WEEKLY_TEXTS, now, span)
     return "\n".join(lines)
 
 
 async def send_message(destination, content: str, filename: str) -> None:
-    """Send the article text `content` to `destination` as a UTF-8 HTML attachment (utils.htmlify) named `filename`."""
+    """Send the article text `content` to `destination` as a UTF-8 HTML attachment (utils.htmlify) named `filename`.
+
+    The HTML has no title and no logo: the article's own banner and footer image replace them.
+    """
     file = discord.File(
-        io.BytesIO(htmlify(content).encode("utf-8")),
+        io.BytesIO(htmlify(content, title=False, logo=False).encode("utf-8")),
         filename=filename,
     )
 
@@ -1422,11 +1538,15 @@ class GovRankingsJob(commands.Cog):
         )
 
     async def _post_articles(
-        self, channel, filename: str, texts: str, span: dict, now: datetime, country_id: str, *,
+        self, channel, label: str, texts: str, span: dict, now: datetime, country_id: str, *,
         damages, wealth_ranking, donations, romanians, diaspora, snapshot, bounty_span,
         period_start: datetime | None, diaspora_users=None, leagues=None, mu_week=None,
     ) -> None:
-        """Build and send the Romania article, then the diaspora and MU ones (`filename`.html, -diaspora, -mu).
+        """Build and send the Romania article, then the diaspora and MU ones.
+
+        Each file is named after the article's title (article_filename, e.g. "RO-GOV_TOPUL_SAPTAMANII_14.12-20.12.html").
+        `label` (the period, e.g. "2026-12-20") identifies the run in the logs; it is also the fallback file name
+        (with "-diaspora" / "-mu" for those articles) when a title leaves no usable characters.
 
         `diaspora` (_load_diaspora's result) None skips the diaspora article, and `mu_week` (_read_mu_week's
         result, weekly) None the MU article. `leagues` (weekly) is (league boards by user id, the players whose
@@ -1448,13 +1568,13 @@ class GovRankingsJob(commands.Cog):
             )
         except Exception:
             # the diaspora and MU articles don't depend on it (the diaspora one loads the players it lacks)
-            logger.exception("Failed to build the government ranking %s", filename)
+            logger.exception("Failed to build the government ranking %s", label)
             content = None
         if content is not None:
             try:
-                await send_message(channel, content, f"{filename}.html")
+                await send_message(channel, content, article_filename(tr(f"{texts}.title", **span), label))
             except discord.HTTPException:
-                logger.exception("Failed to post the government ranking %s in channel %s", filename, channel.id)
+                logger.exception("Failed to post the government ranking %s in channel %s", label, channel.id)
 
         if diaspora is not None:
             try:
@@ -1462,15 +1582,17 @@ class GovRankingsJob(commands.Cog):
                     tr, texts, span, now, country_id, diaspora, diaspora_users or {}, donations, snapshot,
                     bounty_span, users, period_start, leagues,
                 )
-                await send_message(channel, content, f"{filename}-diaspora.html")
+                filename = article_filename(tr(f"{texts}.diaspora_title", **span), f"{label}-diaspora")
+                await send_message(channel, content, filename)
             except Exception:
-                logger.exception("Failed to build or post the government diaspora ranking %s", filename)
+                logger.exception("Failed to build or post the government diaspora ranking %s", label)
 
         if mu_week is not None:
             try:
-                await send_message(channel, self._mu_article(tr, span, now, mu_week), f"{filename}-mu.html")
+                filename = article_filename(tr(f"{MU_TEXTS}.title", **span), f"{label}-mu")
+                await send_message(channel, self._mu_article(tr, span, now, mu_week), filename)
             except Exception:
-                logger.exception("Failed to build or post the government MU ranking %s", filename)
+                logger.exception("Failed to build or post the government MU ranking %s", label)
 
     @staticmethod
     def _mu_article(tr: Translator, span: dict, now: datetime, mu_week: dict) -> str:

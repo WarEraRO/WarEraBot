@@ -74,6 +74,78 @@
         "recruitment": 1575418035488034878,
         "public_commands": 1482069139282591815
     },
+    "gov_article_images": {
+        "headers": {
+            "romania": "https://i.postimg.cc/3xmg7kxY/top-intern.png",
+            "diaspora": "https://i.postimg.cc/zGKn5yGZ/top-diaspora.png",
+            "mu": "https://i.postimg.cc/bwkQ8Zw8/top-mu.png",
+            "monthly": "https://i.postimg.cc/52Lw1X2J/top-luna.png"
+        },
+        "footer": "https://i.postimg.cc/sx9jnJgx/footer.png",
+        "group_end": "https://i.postimg.cc/NF7sNxjs/br-inchidere.png",
+        "sections": {
+            "damage": "https://i.postimg.cc/3NC8LZx0/sect-damage.png",
+            "donations": "https://i.postimg.cc/90tmxBQ9/sect-donatii.png",
+            "bounty": "https://i.postimg.cc/cCMxDcLK/sect-bounty.png",
+            "leagues": "https://i.postimg.cc/GtJLMjmY/sect-ligi.png",
+            "wealth": "https://i.postimg.cc/FzgrPxH7/sect-avutie.png",
+            "companies": "https://i.postimg.cc/SR7SZGx2/sect-companii.png",
+            "mu_situation": "https://i.postimg.cc/SR7SZGxr/sect-mu-situatie.png",
+            "mu_damage": "https://i.postimg.cc/D0dvCcwr/sect-mu-damage.png",
+            "mu_contracts": "https://i.postimg.cc/Hn4YStkb/sect-mu-contracte.png",
+            "mu_league": "https://i.postimg.cc/Y0frXxCx/sect-mu-liga.png",
+            "mu_money": "https://i.postimg.cc/0jdktCyD/sect-mu-bani.png"
+        },
+        "brackets": {
+            "wannabes": "https://i.postimg.cc/KjycrWxx/br-dmg-wannabes.png",
+            "sweaty_beginners": "https://i.postimg.cc/RhzCQY4v/br-dmg-sweaty-beginners.png",
+            "tryhards": "https://i.postimg.cc/8cVkBYNG/br-dmg-tryhards.png",
+            "damage_addicts": "https://i.postimg.cc/j2rqQ1K9/br-dmg-damage-addicts.png",
+            "certified_menaces": "https://i.postimg.cc/BbGZczsm/br-dmg-certified-menaces.png",
+            "no_grass_touched": "https://i.postimg.cc/nrtVYWp8/br-dmg-no-grass-touched.png",
+            "war_machines": "https://i.postimg.cc/mkGZNnBZ/br-dmg-war-machines.png",
+            "nuclear_arsenal": "https://i.postimg.cc/nrtVYWpt/br-dmg-nuclear-arsenal.png",
+            "mastery_grinders": "https://i.postimg.cc/0jq5d4xF/br-dmg-mastery-grinders.png",
+            "final_bosses": "https://i.postimg.cc/BbGZczsd/br-dmg-final-bosses.png",
+            "pocket_money": "https://i.postimg.cc/BbGZcz4j/br-don-pocket-money-donors.png",
+            "tax_evaders": "https://i.postimg.cc/SR7SZGxy/br-don-tax-evaders.png",
+            "big_spenders": "https://i.postimg.cc/brjYH5pw/br-don-big-spenders.png",
+            "sugar_daddies": "https://i.postimg.cc/7hMHBNZq/br-don-sugar-daddies.png",
+            "central_bankers": "https://i.postimg.cc/vTd8LKbm/br-don-central-bankers.png",
+            "oligarchs": "https://i.postimg.cc/3NHrCqYR/br-don-oligarchs.png"
+        },
+        "podium": {
+            "first": "https://i.postimg.cc/C5Hhv4xL/br-loc-locul-1.png",
+            "second": "https://i.postimg.cc/L5B9yV8h/br-loc-locul-2.png",
+            "third": "https://i.postimg.cc/prYW0BLd/br-loc-locul-3.png"
+        },
+        "mu_leagues": {
+            "Master": "https://i.postimg.cc/9QMphmqY/br-liga-master.png",
+            "Diamond": "https://i.postimg.cc/cLHmSx87/br-liga-diamond.png",
+            "Platinum": "https://i.postimg.cc/K8H5c6nK/br-liga-platinum.png",
+            "Gold": "https://i.postimg.cc/K8zN2Ggr/br-liga-gold.png",
+            "Silver": "https://i.postimg.cc/bwBRY7QD/br-liga-silver.png",
+            "Bronze": "https://i.postimg.cc/rwmJkVtx/br-liga-bronze.png"
+        },
+        "mu_divisions": {
+            "Master": "https://i.postimg.cc/9QMphmqY/br-liga-master.png",
+            "Diamond I": "https://i.postimg.cc/BnVCZrxD/br-mu-diamond-i.png",
+            "Diamond II": "https://i.postimg.cc/jSFhqpzy/br-mu-diamond-ii.png",
+            "Diamond III": "https://i.postimg.cc/L8bV4czL/br-mu-diamond-iii.png",
+            "Platinum I": "https://i.postimg.cc/nhP1Vyv1/br-mu-platinum-i.png",
+            "Platinum II": "https://i.postimg.cc/sgNJfkpc/br-mu-platinum-ii.png",
+            "Platinum III": "https://i.postimg.cc/K8H5c6nf/br-mu-platinum-iii.png",
+            "Gold I": "https://i.postimg.cc/3xcZrsgg/br-mu-gold-i.png",
+            "Gold II": "https://i.postimg.cc/P5RMfgmz/br-mu-gold-ii.png",
+            "Gold III": "https://i.postimg.cc/cLbc1pQB/br-mu-gold-iii.png",
+            "Silver I": "https://i.postimg.cc/rwP9yBSg/br-mu-silver-i.png",
+            "Silver II": "https://i.postimg.cc/wjGkxChw/br-mu-silver-ii.png",
+            "Silver III": "https://i.postimg.cc/RZDTCkcP/br-mu-silver-iii.png",
+            "Bronze I": "https://i.postimg.cc/13jKRkpV/br-mu-bronze-i.png",
+            "Bronze II": "https://i.postimg.cc/fRrvWGx9/br-mu-bronze-ii.png",
+            "Bronze III": "https://i.postimg.cc/2SKxjs4B/br-mu-bronze-iii.png"
+        }
+    },
     "military_units": [
         { 
             "id" : "6873f123ad05f3637920645e", 
