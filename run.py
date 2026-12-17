@@ -86,6 +86,7 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.tasks.welcome_gifts")
         await self.load_extension("cogs.tasks.contract_requests")
         await self.load_extension("cogs.tasks.mu_transfers")
+        await self.load_extension("cogs.tasks.pill_summary_notice")
 
         await self.load_extension("cogs.commands.fight_status")
         await self.load_extension("cogs.commands.diplomacy")
@@ -119,6 +120,7 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.commands.mu_challenge")
         await self.load_extension("cogs.commands.battle_spend")
         await self.load_extension("cogs.commands.pill_dismantles")
+        await self.load_extension("cogs.commands.pill_summary")
 
         await self.load_extension("cogs.commands.toggle_event")
 

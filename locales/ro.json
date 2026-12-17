@@ -511,6 +511,10 @@
                 "name": "/subscribe regen | /unsubscribe regen",
                 "desc": "Primești un DM cu puțin înainte de fiecare regenerare de la ora fixă când ți-ar trece viața sau foamea peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să le folosești înainte și să nu pierzi regenerarea. Fiecare bară e anunțată o singură dată când începe să depășească maximul și nu din nou până când nu l-ar mai depăși. Primești avertismente doar cât timp buff-ul de la pastilă durează după ora fixă (nu în debuff sau fără buff). Doar build-urile de luptă primesc aceste DM-uri; build-urile de economie se pot abona, dar nu primesc nimic. Contul tău de Discord trebuie să fie legat de jucătorul tău din WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
             },
+            "subscriptions_pill_summary": {
+                "name": "/subscribe pill_summary | /unsubscribe pill_summary",
+                "desc": "Primești un DM când se termină buff-ul pastilei, cu loviturile și bătăliile din timpul lui și reamintirea să rulezi `/pill_summary` pe server înainte să se termine debuff-ul. Un singur DM pe pastilă; raportul complet nu se trimite niciodată prin DM. Doar build-urile de luptă primesc aceste DM-uri; build-urile de economie se pot abona, dar nu primesc nimic. Contul tău de Discord trebuie să fie legat de jucătorul tău WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
+            },
             "subscriptions_loot": {
                 "name": "/subscribe loot | /unsubscribe loot",
                 "desc": "Primești un DM în ultimele ~10 minute ale fiecărei runde dintr-o bătălie în care ai lovit, cu pool-urile de loot ale rundei și ale bătăliei, ca în `/loot_targets`: locul, damage-ul și itemul tău, cât îți trebuie pentru locul următor și pentru o raritate mai bună și cine de sub tine îți poate lua raritatea. Estimează și damage-ul pe care îl mai poți da cu echipamentul, bonusul de bătălie, viața și foamea de acum, și cel mai bun item pe care îl atinge. Se trimit doar bătăliile în care ai un item sau poți ajunge la unul. Nu primești nimic cât ai build de economie sau nu ai puncte de skill, ori nu poți lupta (viață sub 10 și fără foame, sau în debuff). Contul tău de Discord trebuie să fie legat de jucătorul tău WarEra și trebuie să accepți DM-uri de la membrii acestui server. Dacă părăsești serverul, abonamentul se șterge. Răspunsurile sunt vizibile doar pentru tine."
@@ -538,6 +542,10 @@
             "pill_dismantles": {
                 "name": "/pill_dismantles [player]",
                 "desc": "Doar în debuff-ul pastilei jucătorului: fiecare obiect dezmembrat în buff-ul dinaintea lui (buff-ul e calculat din momentul în care se termină debuff-ul), grupat pe obiect, cu statisticile lui. Fiecare obiect are prețul mediu al ultimelor 5 vânzări de pe piață (fără statistici), la fel și deșeurile primite. Coloane: Cost = buc × preț, Înapoi = deșeuri × prețul lor, Net = Înapoi − Cost, plus un rând de total. Uneltele și deșeurile de unelte nu se pot vinde, așa că apar cu — și rămân în afara totalurilor. `player` e orice nume de jucător WarEra; fără el, jucătorul tău e căutat după contul legat, apoi după nickname. Raportul e postat pe canal; mesaje precum \"nu e în debuff\" le vezi doar tu."
+            },
+            "pill_summary": {
+                "name": "/pill_summary",
+                "desc": "Doar în timpul debuff-ului pastilei tale: cât te-a costat buff-ul dinaintea lui și cât ți-a adus înapoi. Costuri: pastila, echipamentul dezmembrat (valoarea lui minus deșeurile, ca în /pill_dismantles), gloanțele și mâncarea. Venit din luptă: cutii verzi și roșii, iteme din pool-urile de loot, bani din bounty și din contracte, citite din fiecare bătălie în care ai lovit (o bătălie cu lovituri în afara buff-ului se numără întreagă și e semnalată). Alte venituri pe zi, estimate: companiile (producția minus salariile și plata managerului), munca proprie cu toată Energia, misiunile zilnice după ce le revendici și jobul de manager. Prețurile sunt media ultimelor 5 vânzări de pe piață. Raportul e postat în canal cu un buton **Adaugă muniție și mâncare** pe care doar tu îl poți apăsa: introduci gloanțele folosite pe fiecare tip, alegi mâncarea (mesele = o bară de Foame plină plus regenerarea ei în timpul buff-ului) și, dacă ai, linkul companiei pe care o administrezi sau plata ta zilnică de manager; botul postează apoi raportul complet și te menționează. Nimic din ce introduci nu se salvează. Botul te găsește după contul legat, apoi după nickname; mesaje precum \"nu ești în debuff\" le vezi doar tu."
             },
             "fight_wealth": {
                 "name": "/fight_wealth military_unit",
@@ -652,6 +660,10 @@
             "regen_overflow": {
                 "name": "regen_overflow — cu puțin înainte de fiecare oră",
                 "desc": "Rulează doar cât timp cineva e abonat cu /subscribe regen. Cu puțin înainte de fiecare regenerare de la ora fixă (câte minute înainte se setează în `task_intervals.regen_overflow` din config.json), verifică viața și foamea fiecărui abonat cu build de luptă (build-urile de economie sunt sărite) și îi trimite un DM când regenerarea i-ar trece o bară peste maxim, de exemplu „Viață: 170/180 +18 → 8 pierdute”, ca să o poată folosi înainte. O bară e anunțată o singură dată când începe să depășească maximul și nu din nou până când nu l-ar mai depăși. Sunt verificați doar jucătorii al căror buff de la pastilă durează după ora fixă; cei în debuff sau fără buff sunt săriți. Prima rulare după o repornire a botului nu trimite nimic, abonații care nu acceptă DM-uri sunt săriți, iar cei care au părăsit serverul sunt dezabonați."
+            },
+            "pill_summary_notice": {
+                "name": "pill_summary_notice — la fiecare 5 minute",
+                "desc": "Rulează doar cât timp cineva e abonat cu /subscribe pill_summary. Verifică abonații cu build de luptă (build-urile de economie sunt sărite) și, o singură dată pe pastilă, trimite un DM celor la care a început debuff-ul pastilei: când s-a terminat buff-ul, loviturile și bătăliile din timpul lui și reamintirea să ruleze /pill_summary pe server înainte să se termine debuff-ul (intervalul se setează în `task_intervals.pill_summary_notice` din config.json). După o repornire se uită la ultimele DM-uri trimise fiecărui abonat, ca o pastilă să nu fie anunțată de două ori. Abonații care nu acceptă DM-uri sunt săriți, iar cei care au părăsit serverul sunt dezabonați."
             },
             "bounty_alerts": {
                 "name": "bounty_alerts — în fiecare minut",
@@ -1227,6 +1239,78 @@
         "no_debuff": "**{player}** nu e în debuff-ul pastilei. Comanda merge doar în debuff, pentru ce s-a dezmembrat în buff-ul dinaintea lui.",
         "none": "**{player}** nu a dezmembrat nimic în buff-ul pastilei ({start} → {end}, {tz})."
     },
+    "pill_summary": {
+        "title": "💊 Bilanțul pastilei — {player}",
+        "window": "Buff pastilă **{start} → {end}** ({tz}) · bătălii: **{battles}** · lovituri: **{hits}**",
+        "bullets": "🔫 Gloanțe introduse: **{bullets}** · lovituri în buff: **{hits}**",
+        "section": {
+            "costs": "💸 Costurile buff-ului",
+            "income": "💰 Venit din luptă",
+            "other": "🏭 Alte venituri pe zi (estimare)"
+        },
+        "balance": "⚖️ Bilanț luptă: **{value}**",
+        "balance_partial": "⚖️ Bilanț luptă fără muniție și mâncare: **{value}**",
+        "col": {
+            "item": "Ce",
+            "qty": "Buc",
+            "value": "Valoare"
+        },
+        "row": {
+            "pill": "Pastilă",
+            "gear": "Echipament (net)",
+            "ammo": "Muniție",
+            "food": "Mâncare",
+            "total": "Total",
+            "case1": "Cutii verzi",
+            "case2": "Cutii roșii",
+            "loot": "Iteme loot",
+            "bounty": "Bounty",
+            "contract": "Contracte",
+            "companies": "Companii",
+            "self_work": "Muncă proprie",
+            "missions": "Misiuni zilnice",
+            "manager": "Job de manager"
+        },
+        "note": {
+            "add_inputs": "Apasă **{button}** ca să adaugi gloanțele folosite, mâncarea și jobul de manager.",
+            "food": "🍞 Mese: o bară de Foame plină la pastilă plus regenerarea ei în timpul buff-ului = {count}.",
+            "partial": "⚠️ Bătălii cu lovituri înainte sau după buff, numărate întregi: {count}",
+            "unread": "⚠️ Bătălii al căror loot nu a putut fi citit (lipsesc loviturile, cutiile și banii lor): {count}",
+            "toolboxes": "🧰 Truse de scule găsite: {count} (nu se pot vinde, deci nu sunt numărate).",
+            "self_work": "Muncă proprie = toată Energia folosită la muncă în compania cu produsul cel mai valoros ({item}).",
+            "companies_unknown": "O companie nu a putut fi citită, deci venitul companiilor e necunoscut.",
+            "unpriced": "Unele iteme dezmembrate sau primite din loot (ori deșeurile lor) nu s-au vândut niciodată pe piață, deci valoarea lor e lăsată deoparte.",
+            "missions": "Misiuni zilnice: {money} bani + cutii: {cases}, după ce le revendici pe cele de azi.",
+            "manager_checked": "👔 Plata de manager citită de la companie: {pay} pe oră.",
+            "unknown": "— = încă neintrodus sau nevândut niciodată pe piață, deci fără preț; lăsat în afara totalurilor."
+        },
+        "footer": "Prețuri: media ultimelor {sample} vânzări de pe piață · lovituri, cutii și bani: loot-ul fiecărei bătălii · iteme loot: tot ce s-a primit de la pastilă · alte venituri: estimare pe zi",
+        "button": "Adaugă muniție și mâncare",
+        "modal": {
+            "title": "Muniție și mâncare",
+            "ammo": "{item}: gloanțe folosite",
+            "hits": "Lovituri în timpul buff-ului: {hits}",
+            "food": "Mâncarea pe care ai mâncat-o",
+            "food_desc": "Numărul de mese e o bară de Foame plină plus regenerarea ei în timpul buff-ului",
+            "manager": "Job de manager (opțional)",
+            "manager_desc": "Linkul companiei pe care o administrezi sau plata ta zilnică de manager"
+        },
+        "mention": "{mention}, iată bilanțul pastilei tale cu muniția și mâncarea.",
+        "not_yours": "Doar {owner} poate adăuga muniție și mâncare la acest bilanț. Rulează `/pill_summary` pentru al tău.",
+        "bad_count": "**{field}** trebuie să fie un număr întreg de la 0 la {max}.",
+        "bad_manager": "Jobul de manager trebuie să fie linkul unei companii sau plata ta zilnică (un număr).",
+        "manager_unavailable": "Nu am putut citi managerul acelei companii. Verifică linkul sau introdu plata zilnică.",
+        "manager_not_you": "Nu tu ești managerul acelei companii. Introdu linkul companiei pe care o administrezi sau plata zilnică.",
+        "self_not_found": "Nu ți-am găsit jucătorul WarEra. Spune pe chat că nu ai contul legat.",
+        "unavailable": "Nu am putut citi datele jocului acum. Încearcă din nou peste un minut.",
+        "in_buff": "Ești încă în buff-ul pastilei (până la {at} {tz}). Comanda merge doar în debuff-ul care urmează.",
+        "no_debuff": "Nu ești în debuff-ul pastilei. Comanda merge doar în debuff, pentru buff-ul dinaintea lui.",
+        "expired": "Debuff-ul pastilei din acest bilanț s-a terminat, deci nu mai poate fi completat. Rulează `/pill_summary` în următorul debuff.",
+        "dm": {
+            "counts": "💊 Buff-ul pastilei s-a terminat <t:{end}:R> · lovituri: **{hits}** · bătălii: **{battles}**. Rulează `/pill_summary` pe **{server}** înainte să se termine debuff-ul (<t:{debuff_end}:R>) ca să vezi cât te-a costat buff-ul și cât ți-a adus și ca să adaugi muniția și mâncarea.\nPastilă luată {marker}",
+            "plain": "💊 Buff-ul pastilei s-a terminat <t:{end}:R>. Rulează `/pill_summary` pe **{server}** înainte să se termine debuff-ul (<t:{debuff_end}:R>) ca să vezi cât te-a costat buff-ul și cât ți-a adus și ca să adaugi muniția și mâncarea.\nPastilă luată {marker}"
+        }
+    },
     "progression": {
         "self_not_found": "Nu ți-am găsit jucătorul WarEra. Rulează din nou comanda cu `player:` și numele tău din joc sau spune pe chat că nu ai contul legat.",
         "player_not_found": "Niciun jucător WarEra nu se numește **{name}**. Verifică scrierea (contează literele mari și mici).",
@@ -1455,6 +1539,10 @@
         "regen_already_subscribed": "Ești deja abonat la avertismentele de regenerare.",
         "regen_not_subscribed": "Nu ești abonat la avertismentele de regenerare.",
         "regen_unsubscribed": "Nu mai primești avertismente de regenerare.",
+        "pill_summary_subscribed": "Vei primi un DM când se termină buff-ul pastilei, cu loviturile și bătăliile din timpul lui și reamintirea să rulezi `/pill_summary` pe server înainte să se termine debuff-ul. Un singur DM pe pastilă. Doar build-urile de luptă primesc aceste DM-uri. Acceptă DM-uri de la membrii acestui server ca să le primești. Folosește `/unsubscribe pill_summary` ca să te dezabonezi.",
+        "pill_summary_already_subscribed": "Ai deja abonament la reamintirea pentru bilanțul pastilei.",
+        "pill_summary_not_subscribed": "Nu ai abonament la reamintirea pentru bilanțul pastilei.",
+        "pill_summary_unsubscribed": "Nu mai primești DM la finalul buff-ului pastilei.",
         "bounty_not_in_unit": "Nu ești în nicio unitate militară care are un fir de recompense pe acest server.",
         "bounty_subscribed": "Vei primi mențiune în {channel}, firul de recompense al unității **{mu}**, când România, o țară din alianța ei sau un partener de pact defensiv are o recompensă într-o bătălie, sau când orice țară are o recompensă pe o parte pe care România sau unitatea ta a dat ordin. Fiecare postare de recompensă te menționează o singură dată: când apare sau mai târziu, când poți lupta pentru ea (build de luptă, viață 10+ sau foame rămasă, fără debuff). Nu primești mențiune pentru o bătălie în care unitatea ta are un contract de mercenari încă activ. Dacă schimbi unitatea, primești mențiune în firul de recompense al noii unități, dacă are unul. Folosește `/unsubscribe bounty` ca să te dezabonezi.",
         "bounty_already_subscribed": "Abonamentul la mențiunile pentru recompense există deja (acum ești în **{mu}**).",
@@ -1823,6 +1911,9 @@
             "description": "Obiectele dezmembrate de un jucător în ultimul buff de pastilă, cu valoarea de piață (în debuff).",
             "params": {"player": "Numele din joc al jucătorului (implicit: tu)"}
         },
+        "pill_summary": {
+            "description": "Cât te-a costat ultimul buff de pastilă și cât ți-a adus, plus alte venituri pe zi (în debuff)."
+        },
         "progression": {
             "description": "Arată pașii următori pentru contul tău WarEra: puncte de skill, companii și ce ai de făcut.",
             "params": {"player": "Numele din joc al jucătorului (implicit: tu)"}
@@ -1877,6 +1968,9 @@
             "regen": {
                 "description": "Primește DM înainte de regenerarea orară când ți-ar trece barele peste maxim."
             },
+            "pill_summary": {
+                "description": "Primește un DM la finalul buff-ului de pastilă, care îți amintește să rulezi /pill_summary."
+            },
             "bounty": {
                 "description": "Primește mențiune în firul de recompense al unității când România sau aliații ei pun o recompensă."
             }
@@ -1894,6 +1988,9 @@
             },
             "regen": {
                 "description": "Nu mai primi DM-uri înainte de regenerarea orară despre barele pline."
+            },
+            "pill_summary": {
+                "description": "Nu mai primi DM la finalul buff-ului de pastilă."
             },
             "bounty": {
                 "description": "Nu mai primi mențiuni pentru recompensele României și ale aliaților ei."

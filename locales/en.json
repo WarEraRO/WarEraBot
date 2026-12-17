@@ -508,6 +508,10 @@
                 "name": "/subscribe regen | /unsubscribe regen",
                 "desc": "Get a DM shortly before each hourly regen when it would push your health or hunger over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so you can spend it first instead of losing the regen. Each bar is reported once when it starts overflowing, and not again until it no longer would. You are only warned while your Pill buff lasts past the regen (not in debuff or without a buff). Only fight builds get these DMs; economy builds may subscribe but get none. Your Discord account must be linked to your WarEra player, and you must accept DMs from this server's members. Leaving the server removes your subscription. Replies are only visible to you."
             },
+            "subscriptions_pill_summary": {
+                "name": "/subscribe pill_summary | /unsubscribe pill_summary",
+                "desc": "Get a DM when your Pill buff ends, with your hits and battles during it and a reminder to run `/pill_summary` in the server before your debuff ends. One DM per Pill; the full report is never sent by DM. Only fight builds get these DMs; economy builds may subscribe but get none. Your Discord account must be linked to your WarEra player, and you must accept DMs from this server's members. Leaving the server removes your subscription. Replies are only visible to you."
+            },
             "subscriptions_loot": {
                 "name": "/subscribe loot | /unsubscribe loot",
                 "desc": "Get a DM in the last ~10 minutes of each round of a battle you hit, with the round's and the battle's loot pools as `/loot_targets` shows them: your rank, damage and item, what the next rank and a better rarity need, and who below could take your rarity. It also estimates the damage your current gear, battle bonus, health and hunger can still deal, and the best item that damage reaches. Only battles where you hold an item or could reach one are sent. You get nothing while you are on an economy build or have no skill points, or cannot fight (health under 10 and no hunger left, or in debuff). Your Discord account must be linked to your WarEra player, and you must accept DMs from this server's members. Leaving the server removes your subscription. Replies are only visible to you."
@@ -535,6 +539,10 @@
             "pill_dismantles": {
                 "name": "/pill_dismantles [player]",
                 "desc": "Only during the player's Pill debuff: every item they dismantled during the buff before it (the buff is worked out from when the debuff ends), grouped by item with its stats. Each item is priced at the average of its last 5 market sales (stats ignored), and so are the scraps. Columns: Spent = qty × price, Back = scraps × scrap price, Net = Back − Spent, plus a total row. Tools and tool scraps can't be traded, so they show — and stay out of the totals. `player` is any WarEra username; without it you are found by your linked account, then your nickname. The report is posted in the channel; messages such as \"not in a debuff\" only you see."
+            },
+            "pill_summary": {
+                "name": "/pill_summary",
+                "desc": "Only during your own Pill debuff: what the buff before it cost and brought back. Costs: the Pill, the gear you dismantled (its value minus the scrap, as /pill_dismantles shows), your bullets and your food. Fight income: green and red cases, loot pool items, bounty and contract money, read from each battle you hit (a battle with hits outside the buff counts whole and is flagged). Other income per day, estimated: your companies (production minus wages and manager pay), self-work with all your Energy, the daily missions once claimed, and your manager job. Prices are the average of the last 5 market sales. The report is posted in the channel with an **Add ammo & food** button only you can press: enter the bullets you used per type, pick your food (meals = a full Hunger bar plus its regen over the buff) and, if you have one, the link of the company you manage or your daily manager pay; the bot then posts the full report and mentions you. Nothing you enter is stored. The bot finds you by your linked account, then your nickname; messages such as \"not in a debuff\" only you see."
             },
             "fight_wealth": {
                 "name": "/fight_wealth military_unit",
@@ -649,6 +657,10 @@
             "regen_overflow": {
                 "name": "regen_overflow — shortly before every hour",
                 "desc": "Runs only while someone is subscribed with /subscribe regen. Shortly before each hourly regen tick (how many minutes before is set by `task_intervals.regen_overflow` in config.json), checks the health and hunger of each subscriber on a fight build (economy builds are skipped) and DMs them when the tick would push a bar over its max, e.g. \"Health: 170/180 +18 → 8 lost\", so they can spend it first. A bar is reported once when it starts overflowing, and not again until it no longer would. Only players whose Pill buff lasts past the tick are checked; players in debuff or without a buff are skipped. The first run after a bot restart sends nothing, subscribers who don't accept DMs are skipped, and subscribers who left the server are unsubscribed."
+            },
+            "pill_summary_notice": {
+                "name": "pill_summary_notice — every 5 minutes",
+                "desc": "Runs only while someone is subscribed with /subscribe pill_summary. Checks the subscribers on a fight build (economy builds are skipped) and, once per Pill, DMs those whose Pill debuff has begun: when the buff ended, their hits and battles during it, and a reminder to run /pill_summary in the server before the debuff ends (interval set by `task_intervals.pill_summary_notice` in config.json). After a restart it looks at its last DMs to each subscriber, so a Pill is never announced twice. Subscribers who don't accept DMs are skipped, and subscribers who left the server are unsubscribed."
             },
             "bounty_alerts": {
                 "name": "bounty_alerts — every minute",
@@ -1218,6 +1230,78 @@
         "no_debuff": "**{player}** isn't in a Pill debuff. This works only during the debuff, for what was dismantled during the buff before it.",
         "none": "**{player}** dismantled nothing during the Pill buff ({start} → {end}, {tz})."
     },
+    "pill_summary": {
+        "title": "💊 Pill summary — {player}",
+        "window": "Pill buff **{start} → {end}** ({tz}) · battles: **{battles}** · hits: **{hits}**",
+        "bullets": "🔫 Bullets entered: **{bullets}** · hits during the buff: **{hits}**",
+        "section": {
+            "costs": "💸 Costs of the buff",
+            "income": "💰 Fight income",
+            "other": "🏭 Other income per day (estimate)"
+        },
+        "balance": "⚖️ Fight balance: **{value}**",
+        "balance_partial": "⚖️ Fight balance without ammo and food: **{value}**",
+        "col": {
+            "item": "Item",
+            "qty": "Qty",
+            "value": "Value"
+        },
+        "row": {
+            "pill": "Pill",
+            "gear": "Gear (net)",
+            "ammo": "Ammo",
+            "food": "Food",
+            "total": "Total",
+            "case1": "Green cases",
+            "case2": "Red cases",
+            "loot": "Loot items",
+            "bounty": "Bounty",
+            "contract": "Contracts",
+            "companies": "Companies",
+            "self_work": "Self-work",
+            "missions": "Daily missions",
+            "manager": "Manager job"
+        },
+        "note": {
+            "add_inputs": "Press **{button}** to add the bullets you used, your food and your manager job.",
+            "food": "🍞 Meals: a full Hunger bar at the Pill plus its regen over the buff = {count}.",
+            "partial": "⚠️ Battles with hits before or after the buff, counted whole: {count}",
+            "unread": "⚠️ Battles whose loot record couldn't be read (their hits, cases and money are missing): {count}",
+            "toolboxes": "🧰 Toolboxes found: {count} (they can't be traded, so they aren't counted).",
+            "self_work": "Self-work = all your Energy spent working in your best-valued company ({item}).",
+            "companies_unknown": "A company couldn't be read, so the companies' income is unknown.",
+            "unpriced": "Some dismantled or looted items (or their scraps) were never sold on the market, so their value is left out.",
+            "missions": "Daily missions: {money} money + cases: {cases}, once today's are claimed.",
+            "manager_checked": "👔 Manager pay read from the company: {pay} per hour.",
+            "unknown": "— = not entered yet, or never sold on the market so it can't be priced; left out of the totals."
+        },
+        "footer": "Prices: average of the last {sample} market sales · hits, cases and money: each battle's loot record · loot items: everything received since the Pill · other income: estimate per day",
+        "button": "Add ammo & food",
+        "modal": {
+            "title": "Ammo & food",
+            "ammo": "{item}: bullets used",
+            "hits": "Hits during the buff: {hits}",
+            "food": "Food you ate",
+            "food_desc": "The number of meals is a full Hunger bar plus its regen over the buff",
+            "manager": "Manager job (optional)",
+            "manager_desc": "The link of the company you manage, or your daily manager pay"
+        },
+        "mention": "{mention}, here is your Pill summary with your ammo and food.",
+        "not_yours": "Only {owner} can add ammo and food to this summary. Run `/pill_summary` for yours.",
+        "bad_count": "**{field}** must be a whole number from 0 to {max}.",
+        "bad_manager": "The manager job must be a company link or your daily pay (a number).",
+        "manager_unavailable": "Couldn't read that company's manager. Check the link, or enter your daily pay instead.",
+        "manager_not_you": "You aren't the manager of that company. Enter the link of the company you manage, or your daily pay.",
+        "self_not_found": "Couldn't find your WarEra player. Say in the chat that your account isn't linked.",
+        "unavailable": "Couldn't read the game data right now. Try again in a minute.",
+        "in_buff": "You are still in the Pill buff (until {at} {tz}). This works only during the debuff that follows it.",
+        "no_debuff": "You aren't in a Pill debuff. This works only during the debuff, for the buff before it.",
+        "expired": "The debuff of this summary's Pill is over, so it can't be completed any more. Run `/pill_summary` during your next debuff.",
+        "dm": {
+            "counts": "💊 Your Pill buff ended <t:{end}:R> · hits: **{hits}** · battles: **{battles}**. Run `/pill_summary` in **{server}** before your debuff ends (<t:{debuff_end}:R>) to see what the buff cost and brought back, and to add your ammo and food.\nPill taken {marker}",
+            "plain": "💊 Your Pill buff ended <t:{end}:R>. Run `/pill_summary` in **{server}** before your debuff ends (<t:{debuff_end}:R>) to see what the buff cost and brought back, and to add your ammo and food.\nPill taken {marker}"
+        }
+    },
     "progression": {
         "self_not_found": "Couldn't find your WarEra player. Run the command again with `player:` and your in-game username, or say in the chat that your account isn't linked.",
         "player_not_found": "No WarEra player is called **{name}**. Check the spelling (capital letters matter).",
@@ -1443,6 +1527,10 @@
         "regen_already_subscribed": "You are already subscribed to regen warnings.",
         "regen_not_subscribed": "You are not subscribed to regen warnings.",
         "regen_unsubscribed": "You will no longer get regen warnings.",
+        "pill_summary_subscribed": "You will get a DM when your Pill buff ends, with your hits and battles during it and a reminder to run `/pill_summary` in the server before your debuff ends. One DM per Pill. Only fight builds get these DMs. Accept DMs from this server's members to receive them. Use `/unsubscribe pill_summary` to stop.",
+        "pill_summary_already_subscribed": "You are already subscribed to the Pill summary reminder.",
+        "pill_summary_not_subscribed": "You are not subscribed to the Pill summary reminder.",
+        "pill_summary_unsubscribed": "You will no longer get a DM when your Pill buff ends.",
         "bounty_not_in_unit": "You are not in any military unit that has a bounty thread on this server.",
         "bounty_subscribed": "You will be pinged in {channel}, the bounty thread of **{mu}**, when Romania, a country of its alliance or a defensive-pact partner has a bounty in a battle, or when any country has a bounty on a side Romania or your unit ordered. Each bounty post mentions you once: when it is posted, or later when you become able to fight for it (fight build, health 10+ or hunger left, not in debuff). You are not pinged for a battle where your unit has a mercenary contract still on. If you change unit, you are pinged in your new unit's bounty thread, if it has one. Use `/unsubscribe bounty` to stop.",
         "bounty_already_subscribed": "You are already subscribed to bounty pings (you are in **{mu}** now).",
