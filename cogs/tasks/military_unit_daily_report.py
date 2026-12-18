@@ -3,7 +3,7 @@
 - ``mu_daily_report`` (23:30 UTC) builds the report: pills, damage today, levels, orders, tips,
   readiness and fight wealth of the MU's members.
 - ``mu_regen_sample`` runs shortly before every hourly regen tick and adds up the health and hunger
-  regen each fighter would lose, so the report can show the day's total.
+  regen each fighter in an active pill buff would lose, so the report can show the day's total.
 
 History that the API does not keep lives in the ``bot_state`` table (utils.db.get_state):
 ``mu_regen/<MU id>`` holds the current day's regen losses (written only by the sampler), and
@@ -349,7 +349,8 @@ class MilitaryUnitDailyReportJob(commands.Cog):
 
         Runs REGEN_SAMPLE_LEAD_MINUTES before every hour (UTC). For each MU that gets a daily report, reads
         its members (the list is fetched once per UTC day) in one batched request and, for each fighter
-        (``is_economy_build(user) is False``) not in pill debuff, adds what ``bar_overflows`` says the tick
+        (``is_economy_build(user) is False``) whose pill buff lasts past the tick (no pill and pill debuff
+        are skipped), adds what ``bar_overflows`` says the tick
         would push over the health and hunger max to ``mu_regen/<MU id>``. The record covers the UTC day of
         the tick (the 00:00 tick starts a new day, after that day's report has gone out) and lists the ticks
         already counted, so a /run_job run or a restart never counts a tick twice. An MU whose members fail
@@ -364,7 +365,7 @@ class MilitaryUnitDailyReportJob(commands.Cog):
         settings = _pill_settings(await warera.game.get_config())
         for mu_id, unit in units.items():
             try:
-                await self._sample_regen(mu_id, tick, now, settings)
+                await self._sample_regen(mu_id, tick, settings)
             except Exception:
                 logger.exception("Regen sample failed for MU %s", unit.get("friendlyName"))
 
@@ -385,7 +386,7 @@ class MilitaryUnitDailyReportJob(commands.Cog):
         self._member_ids[mu_id] = (day, user_ids)
         return user_ids
 
-    async def _sample_regen(self, mu_id: str, tick: datetime, now: datetime, settings: dict) -> None:
+    async def _sample_regen(self, mu_id: str, tick: datetime, settings: dict) -> None:
         """Add one tick's regen losses of the MU's fighters to ``mu_regen/<mu_id>`` (see mu_regen_sample)."""
         day = tick.date().isoformat()
         user_ids = await self._member_user_ids(mu_id, day)
@@ -397,8 +398,9 @@ class MilitaryUnitDailyReportJob(commands.Cog):
         losses: dict[str, dict[str, float]] = {}
         for user_id in user_ids:
             user = users_by_id.get(user_id)
-            # fighters in debuff are expected to hold off, as in the report's readiness checks
-            if not user or is_economy_build(user) is not False or pill_state(user, now, settings)["phase"] == "debuff":
+            # regen only counts as lost while the pill buff is active: it must last past the tick
+            # (no pill or in debuff means the fighter is not expected to be spending it)
+            if not user or is_economy_build(user) is not False or pill_state(user, tick, settings)["phase"] != "buff":
                 continue
             overflows = bar_overflows(user.get("skills") or {})
             if overflows:
@@ -491,8 +493,8 @@ class MilitaryUnitDailyReportJob(commands.Cog):
         damage today (fighters' total vs yesterday, the last TREND_DAYS days, highest and lowest non-zero
         hitter, 0-damage count, drop-offs, 0-damage streaks; from ``rankingSnapshot`` history and the live
         all-time damage), levels (average, lowest, highest, level-ups since the last stored day), orders and
-        skill resets, tips, readiness (no help asked, regen lost today from ``mu_regen`` or else the full
-        bars right now, quiet members longest offline first) and fight wealth.
+        skill resets, tips, readiness (no help asked, regen lost in pill buff today from ``mu_regen`` or else
+        the full bars of fighters in buff right now, quiet members longest offline first) and fight wealth.
 
         Side effect: after building, merges each fighter's pill and level for today into ``mu_daily/<MU id>``
         (see _save_history), so a build always updates the history, even when the DM then fails.
@@ -590,10 +592,11 @@ class MilitaryUnitDailyReportJob(commands.Cog):
         ]
 
         no_help = [row for row in fighters if not row["last_help_at"] or row["last_help_at"] < day_start]
-        # regen is lost while a bar is full; fighters in debuff are expected to hold off
+        # regen is lost while a bar is full; it only counts during an active pill buff
+        # (without a pill or in debuff the fighter is not expected to be spending it)
         full_bars = []
         for row in fighters:
-            if row["pill"]["phase"] == "debuff":
+            if row["pill"]["phase"] != "buff":
                 continue
             bars = [
                 label for skill, label in (("health", tr("mu_daily.bar_health")), ("hunger", tr("mu_daily.bar_hunger")))
