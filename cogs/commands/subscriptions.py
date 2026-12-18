@@ -16,6 +16,8 @@ from cogs.tasks.loot_deals import DEAL_LIMITS, format_limit
 from cogs.tasks.loot_deals import SUBSCRIPTION_JOB as DEALS_SUBSCRIPTION_JOB
 from cogs.tasks.loot_deals import SUBSCRIPTION_TARGET as DEALS_SUBSCRIPTION_TARGET
 from cogs.tasks.buff_monitor import REGEN_SUBSCRIPTION_JOB, REGEN_SUBSCRIPTION_TARGET, REGEN_WARNING_LEAD_MINUTES
+from cogs.tasks.pill_summary_notice import SUBSCRIPTION_JOB as PILL_SUBSCRIPTION_JOB
+from cogs.tasks.pill_summary_notice import SUBSCRIPTION_TARGET as PILL_SUBSCRIPTION_TARGET
 from cogs.tasks.military_unit_contract_monitor import (
     SUBSCRIPTION_JOB,
     SUBSCRIPTION_TARGET,
@@ -38,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 
 class Subscriptions(commands.Cog):
-    """`/subscribe` and `/unsubscribe` for the jobs that ping or DM members: contracts, loot, loot deals, regen and bounty."""
+    """`/subscribe` and `/unsubscribe` for the jobs that ping or DM members: contracts, loot, loot deals, regen, pill summary and bounty."""
 
     subscribe = app_commands.Group(
         name="subscribe", description="Get pinged by a bot job.", guild_only=True
@@ -346,6 +348,63 @@ class Subscriptions(commands.Cog):
             await interaction.followup.send(tr("subscriptions.failed"), ephemeral=True)
             return
         key = "subscriptions.regen_unsubscribed" if removed else "subscriptions.regen_not_subscribed"
+        await interaction.followup.send(tr(key), ephemeral=True)
+
+    # ------------------------------------------------------------------ /subscribe pill_summary
+
+    @subscribe.command(name="pill_summary", description="Get a DM when your Pill buff ends, reminding you to run /pill_summary.")
+    async def subscribe_pill_summary(self, interaction: discord.Interaction):
+        """Subscribe the caller's linked WarEra player to the pill_summary_notice DMs (cogs/tasks/pill_summary_notice.py)."""
+        await interaction.response.defer(ephemeral=True)
+        tr = await get_translator(interaction.guild_id)
+
+        # only the WarEra player linked to the caller's Discord account (see the unidentified_members job)
+        try:
+            api_id = await asyncio.to_thread(find_api_id_by_discord_id, interaction.user.id)
+        except Exception:
+            logger.exception("Could not read the WarEra player linked to %s", interaction.user.id)
+            await interaction.followup.send(tr("subscriptions.failed"), ephemeral=True)
+            return
+        if not api_id:
+            await interaction.followup.send(tr("subscriptions.not_linked"), ephemeral=True)
+            return
+
+        if not await warera.users.get(api_id):
+            await interaction.followup.send(tr("subscriptions.player_not_found"), ephemeral=True)
+            return
+
+        # any linked player may subscribe; the build is checked at each run, and only fight builds get DMs
+        try:
+            created = await asyncio.to_thread(
+                add_job_subscription,
+                PILL_SUBSCRIPTION_JOB,
+                PILL_SUBSCRIPTION_TARGET,
+                interaction.user.id,
+                str(api_id),
+                datetime.now(timezone.utc).isoformat(),
+            )
+        except Exception:
+            logger.exception("Could not save the pill summary subscription of %s", interaction.user.id)
+            await interaction.followup.send(tr("subscriptions.failed"), ephemeral=True)
+            return
+        key = "subscriptions.pill_summary_subscribed" if created else "subscriptions.pill_summary_already_subscribed"
+        await interaction.followup.send(tr(key), ephemeral=True)
+
+    # ------------------------------------------------------------------ /unsubscribe pill_summary
+
+    @unsubscribe.command(name="pill_summary", description="Stop getting a DM when your Pill buff ends.")
+    async def unsubscribe_pill_summary(self, interaction: discord.Interaction):
+        """Remove the caller's pill_summary_notice subscription."""
+        await interaction.response.defer(ephemeral=True)
+        tr = await get_translator(interaction.guild_id)
+
+        try:
+            removed = await self._remove_subscriptions(interaction.user.id, PILL_SUBSCRIPTION_JOB)
+        except Exception:
+            logger.exception("Could not remove the pill summary subscription of %s", interaction.user.id)
+            await interaction.followup.send(tr("subscriptions.failed"), ephemeral=True)
+            return
+        key = "subscriptions.pill_summary_unsubscribed" if removed else "subscriptions.pill_summary_not_subscribed"
         await interaction.followup.send(tr(key), ephemeral=True)
 
     # ------------------------------------------------------------------ /subscribe bounty

@@ -9,7 +9,7 @@ def _listing_ids(listing):
 
 
 class CompaniesAPI(Endpoint):
-    """`company.*`, `employee.getCompanyRoster` and `work.getStatsByEmployee`."""
+    """`company.*`, `employee.getCompanyRoster`, `manager.getByCompanyId` and `work.getStatsByEmployee`."""
 
     @guarded(dict)
     async def get_many(self, company_ids):
@@ -66,6 +66,23 @@ class CompaniesAPI(Endpoint):
         """
         return await self._get_keyed('employee.getCompanyRoster', company_ids, lambda cid: {'companyId': cid},
                                      expected=(NotFoundError,))
+
+    # manager.getByCompanyId is not in the official spec (explorer-documented, readable with the key
+    # [observed 2026-10-28]). The API can't find the company a player manages from the player: only this
+    # per-company lookup exists, and manager.getMyJob describes the key's owner [observed 2026-12-17].
+    @guarded()
+    async def get_manager_contract(self, company_id):
+        """The company's current manager contract; {} when it has no manager; None when the call failed.
+
+        A contract has `user` (the manager), `company`, `employer` (the owner) and `hourlyWage` (pay per
+        hour), among others [observed 2026-12-17]. An unknown company id answers 404, so it is None too.
+        """
+        try:
+            data = await self.client.call('manager.getByCompanyId', {'companyId': company_id})
+        except WarEraAPIError as error:
+            log_failure('manager.getByCompanyId', error, expected=(NotFoundError,))
+            return None
+        return data if isinstance(data, dict) else {}
 
     @guarded(dict)
     async def get_employee_work_stats(self, employee_ids):
