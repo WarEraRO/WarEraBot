@@ -620,7 +620,7 @@
         "jobs": {
             "skill_roles": {
                 "name": "skill_roles — every 1 hour",
-                "desc": "Scans server members with the Citizen role and assigns/removes Economy or Fighter roles based on their in-game skill distribution. Sends a summary to the reports channel when changes occur."
+                "desc": "Scans server members with the Citizen role and assigns/removes Economy or Fighter roles based on their in-game skill distribution. Players offline in game for 3 or more days lose both roles and get the matching one back within an hour of returning. Sends a summary to the reports channel when changes occur."
             },
             "fight_ready": {
                 "name": "fight_ready — every 5 minutes",
@@ -1423,7 +1423,9 @@
         "reason_economy_added": "Economy skill > 50",
         "reason_fight_removed": "Economy > 50, remove fighter role",
         "reason_fight_added": "Economy skill <= 50",
-        "reason_economy_removed": "Economy <= 50, remove economy role"
+        "reason_economy_removed": "Economy <= 50, remove economy role",
+        "reason_inactive": "Offline in game for 3+ days, remove skill role",
+        "inactive_removed": "Removed for inactivity (3+ days offline)"
     },
     "fight_ready": {
         "reason_ready": "Fighter without a buff or debuff",

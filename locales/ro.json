@@ -623,7 +623,7 @@
         "jobs": {
             "skill_roles": {
                 "name": "skill_roles — la fiecare oră",
-                "desc": "Verifică membrii cu rolul Citizen și le acordă/elimină rolurile Economy sau Fighter în funcție de distribuția abilităților din joc. Trimite un rezumat în canalul de rapoarte când apar modificări."
+                "desc": "Verifică membrii cu rolul Citizen și le acordă/elimină rolurile Economy sau Fighter în funcție de distribuția abilităților din joc. Jucătorii offline în joc de cel puțin 3 zile pierd ambele roluri și îl primesc înapoi pe cel potrivit în cel mult o oră după ce revin. Trimite un rezumat în canalul de rapoarte când apar modificări."
             },
             "fight_ready": {
                 "name": "fight_ready — la fiecare 5 minute",
@@ -1432,7 +1432,9 @@
         "reason_economy_added": "Abilități economice > 50",
         "reason_fight_removed": "Economie > 50, se elimină rolul de luptător",
         "reason_fight_added": "Abilități economice <= 50",
-        "reason_economy_removed": "Economie <= 50, se elimină rolul economic"
+        "reason_economy_removed": "Economie <= 50, se elimină rolul economic",
+        "reason_inactive": "Offline în joc de cel puțin 3 zile, se elimină rolul de abilități",
+        "inactive_removed": "Eliminate pentru inactivitate (3+ zile offline)"
     },
     "fight_ready": {
         "reason_ready": "Luptător fără buff sau debuff",
