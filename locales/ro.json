@@ -655,7 +655,7 @@
             },
             "buff_monitor": {
                 "name": "buff_monitor — la fiecare 10 minute",
-                "desc": "Urmărește buff-urile luptătorilor și îi anunță când buff-ul de la pastilă e pe cale să expire (folosește o memorie internă ca să nu repete notificările)."
+                "desc": "Urmărește buff-urile luptătorilor și îi anunță când buff-ul de la pastilă e pe cale să expire, doar dacă mai au viață sau foame de folosit până la final, inclusiv din regenerarea orară (folosește o memorie internă ca să nu repete notificările)."
             },
             "regen_overflow": {
                 "name": "regen_overflow — cu puțin înainte de fiecare oră",

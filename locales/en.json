@@ -652,7 +652,7 @@
             },
             "buff_monitor": {
                 "name": "buff_monitor — every 10 minutes",
-                "desc": "Monitors fighter buffs and notifies users when their active pill buff is nearing expiration (uses an internal cache to avoid repeated notifications)."
+                "desc": "Monitors fighter buffs and notifies users when their active pill buff is nearing expiration, only if they still have Health or Hunger to use before it ends, hourly regen included (uses an internal cache to avoid repeated notifications)."
             },
             "regen_overflow": {
                 "name": "regen_overflow — shortly before every hour",
