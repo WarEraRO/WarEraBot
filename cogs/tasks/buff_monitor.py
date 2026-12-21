@@ -2,7 +2,8 @@
 
 Two loops share the member lookup:
 
-- ``buff_monitor`` warns a fighter whose pill buff is about to expire.
+- ``buff_monitor`` warns a fighter whose pill buff is about to expire while they can still hit or eat
+  before it ends (see `has_usable_bars`).
 - ``regen_overflow`` runs REGEN_WARNING_LEAD_MINUTES before each hourly regen tick and warns each
   `/subscribe regen` subscriber whose health or hunger the tick would push over its max, so
   they can spend it first (opt-in, fight builds only; see cogs/commands/subscriptions.py).
@@ -17,6 +18,7 @@ from utils.db import init_db, find_api_id_by_display_name, find_api_id_by_discor
 from utils.i18n import get_translator
 from utils.computational import REGEN_BARS, REGEN_DIVIDED_BY, bar_overflows, is_economy_build  # noqa: F401 (re-exported)
 from cogs.tasks.fight_ready import ready_state
+from cogs.commands.damage import _mitigation
 from config import config, task_interval, task_interval_seconds, task_minutes_before_hour
 from datetime import datetime, timezone, timedelta, time as dt_time
 
@@ -42,6 +44,83 @@ REGEN_WARNING_LEAD_MINUTES = task_minutes_before_hour("regen_overflow")
 # one stored with the subscription (linked to the member's Discord account when they subscribed)
 REGEN_SUBSCRIPTION_JOB = "regen_overflow"
 REGEN_SUBSCRIPTION_TARGET = "own_bars"
+# Hunger one meal costs; less than this cannot be eaten (1 Hunger per food item)
+HUNGER_PER_MEAL = 1
+# Health one hit costs before armor when gameConfig battle.healthCost cannot be read
+DEFAULT_HEALTH_COST = 10.0
+# armor soft cap of the armor share, the same as /damage uses
+ARMOR_SOFT_CAP = 40.0
+# a bar is a float that can sit just under a whole number
+BAR_EPSILON = 1e-6
+
+
+def health_per_hit(skills: dict, health_cost: float) -> float:
+    """Health one hit costs: ``healthCost × (1 − armor share)``, as in /damage.
+
+    Dodge is left out: it only makes some hits free, so a hit may still cost the full amount.
+
+    Args:
+        skills: The ``skills`` object of a ``user.getUserById`` record.
+        health_cost: gameConfig ``battle.healthCost`` (Health per hit before armor).
+
+    Returns:
+        The Health one hit takes from this player.
+    """
+    try:
+        armor = float((skills.get("armor") or {}).get("total") or 0)
+    except (TypeError, ValueError):
+        armor = 0.0
+    return health_cost * (1 - _mitigation(armor, ARMOR_SOFT_CAP))
+
+
+def regen_ticks(now: datetime, until: datetime) -> int:
+    """Hourly regen ticks (on the hour, UTC) after `now` and no later than `until`."""
+    first = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    if first > until:
+        return 0
+    return (until - first) // timedelta(hours=1) + 1
+
+
+def has_usable_bars(skills, now: datetime, buff_end: datetime, health_cost: float) -> bool:
+    """Whether a pilled player can still hit or eat before their buff ends.
+
+    Usable means Health for at least one hit (`health_per_hit`) or Hunger for one meal
+    (HUNGER_PER_MEAL). The bars are tested as they are now and, when neither is usable, again with
+    the hourly regens that land before ``buff_end`` added (capped at the bar's max; the regen is the
+    API's ``hourlyBarRegen``, or ``total / REGEN_DIVIDED_BY`` when that is missing). So a player with
+    empty bars is warned only when a regen refills them in time, and one with leftovers too small to
+    use (e.g. 3 Health when a hit costs 6, 0.5 Hunger) is not warned.
+
+    Args:
+        skills: The ``skills`` object of a ``user.getUserById`` record. When it is not a dict the
+            bars cannot be read, and the player counts as able (a reminder is not lost on bad data).
+        now: Current time, timezone-aware UTC.
+        buff_end: When the Pill buff ends, timezone-aware UTC.
+        health_cost: gameConfig ``battle.healthCost``.
+
+    Returns:
+        True when the player can use Health or Hunger before the buff ends.
+    """
+    if not isinstance(skills, dict):
+        return True
+    needed = {"health": health_per_hit(skills, health_cost), "hunger": HUNGER_PER_MEAL}
+    ticks = regen_ticks(now, buff_end)
+    for bar, minimum in needed.items():
+        skill = skills.get(bar)
+        if not isinstance(skill, dict):
+            continue
+        try:
+            current = max(0.0, float(skill.get("currentBarValue") or 0))
+            maximum = float(skill.get("total") or 0)
+            regen = float(skill.get("hourlyBarRegen") or 0) or maximum / REGEN_DIVIDED_BY
+        except (TypeError, ValueError):
+            continue
+        if ticks and maximum > 0:
+            # a bar above its max (it can't regen) keeps its value
+            current = max(current, min(maximum, current + ticks * regen))
+        if current + BAR_EPSILON >= minimum:
+            return True
+    return False
 
 
 def format_bar_value(value: float) -> str:
@@ -102,7 +181,9 @@ class BuffMonitorJob(commands.Cog):
         """Warn fighter members whose buff is about to expire.
 
         A member is notified at most once per buff, when it ends within NOTIFY_THRESHOLD_MINUTES
-        and they have health or hunger left (or the top-of-hour regen comes before it ends).
+        and they can still use it: Health for at least one hit or Hunger for one meal, now or after
+        the hourly regens that land before the buff ends (`has_usable_bars`). A member with nothing
+        usable is not notified, and is not checked again until the buff has ended.
         The method uses an in-memory cache (`self.buff_check_cache`) to avoid
         scanning all fighters every run; entries store the earliest `next_check`.
         The first run after a restart sends nothing: buffs already within the
@@ -121,6 +202,8 @@ class BuffMonitorJob(commands.Cog):
         seen_api_ids = set()
         # DMs are sent in the language of the server that triggers them
         tr = await get_translator(guild)
+        # gameConfig battle.healthCost, read once per run when a buff is first within the threshold
+        health_cost = None
 
         # Prefetch every user this run will look at in batched requests (instead of one or more requests
         # per member). The loop below is unchanged except that it reads these results.
@@ -234,29 +317,15 @@ class BuffMonitorJob(commands.Cog):
                 remaining_seconds = (buff_dt - now).total_seconds()
                 notified_token = cache_entry.get('notified_for_end_at')
                 if remaining_seconds <= EFFECTIVE_NOTIFY_MINUTES * 60:
-                    # Determine current health/hunger values (safe parsing)
-                    skills = user_obj.get('skills') or {}
-                    health = skills.get('health') or {}
-                    hunger = skills.get('hunger') or {}
-                    try:
-                        health_curr = int(health.get('currentBarValue') or 0)
-                    except Exception:
-                        health_curr = 0
-                    try:
-                        hunger_curr = int(hunger.get('currentBarValue') or 0)
-                    except Exception:
-                        hunger_curr = 0
-
-                    has_resources = (health_curr > 0) or (hunger_curr > 0)
-
-                    # Check if a top-of-hour (o'clock) occurs between now and buff end —
-                    # if so, health/hunger will be regenerated by 10% and we should notify.
-                    next_top = now.replace(minute=0, second=0, microsecond=0)
-                    if next_top <= now:
-                        next_top = next_top + timedelta(hours=1)
-                    oclock_within_window = next_top <= buff_dt
-
-                    should_notify = has_resources or oclock_within_window
+                    # notify only a player who can still hit or eat before the buff ends, counting
+                    # the hourly regens that land before then (has_usable_bars)
+                    if health_cost is None:
+                        game_config = await warera.game.get_config() or {}
+                        try:
+                            health_cost = float((game_config.get('battle') or {}).get('healthCost') or DEFAULT_HEALTH_COST)
+                        except (TypeError, ValueError):
+                            health_cost = DEFAULT_HEALTH_COST
+                    should_notify = has_usable_bars(user_obj.get('skills'), now, buff_dt, health_cost)
 
                     # Only send notification when conditions are met and we haven't
                     # already notified for this buff end timestamp.

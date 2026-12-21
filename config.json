@@ -321,6 +321,12 @@
             "roleId" : 1570372474808565912,
             "leaderId" : 1570372395427041430,
             "friendly_name": "TPR"
+        },
+        {
+            "id" : "6b1540e2b177758dee4f39ea",
+            "roleId" : 1584482638100439172,
+            "leaderId" : 1584482703804473364,
+            "friendly_name": "PIR"
         }
     ],
     "active_countries": [
