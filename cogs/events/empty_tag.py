@@ -4,6 +4,9 @@ A message made only of user, role, ``@everyone`` or ``@here`` mentions rarely ge
 people tagged can't tell what it is about. The bot replies to such a message with a short hint, unless
 the author sends another message in the same channel (usually the missing context) or edits the
 message to add text within `FOLLOW_UP_WAIT` seconds.
+
+A message that tags `IMAGE_TAG_USER_ID` (an explicit ``<@id>`` in the text, tags-only or not) gets
+`IMAGE_URL` in reply instead, and never the hint.
 """
 import asyncio
 import logging
@@ -23,6 +26,10 @@ TAG_PATTERN = re.compile(r"<@[!&]?\d+>|@everyone|@here")
 CUSTOM_EMOJI_PATTERN = re.compile(r"<a?:\w+:\d+>")
 # seconds the author has to follow up with the context before the bot replies
 FOLLOW_UP_WAIT = 0
+# the member whose tag gets IMAGE_URL in reply instead of the hint
+IMAGE_TAG_USER_ID = 124562283358715904
+# Discord shows the image inline from the bare link
+IMAGE_URL = "https://i.imgur.com/ZA5WJFx.png"
 
 
 def is_tags_only(content: str) -> bool:
@@ -71,8 +78,31 @@ def is_player_message(message: discord.Message) -> bool:
     )
 
 
+def tags_image_user(message: discord.Message) -> bool:
+    """Whether a player's message in the configured server tags `IMAGE_TAG_USER_ID`.
+
+    Only mentions written in the text count (`discord.Message.raw_mentions`), so replying to the
+    member's message without tagging them doesn't. Unlike `is_player_message`, replies and messages
+    with attachments still count; bots (this one included), webhooks and system messages don't.
+
+    Args:
+        message: The message to check.
+
+    Returns:
+        True when the message should get the image reply.
+    """
+    return (
+        message.guild is not None
+        and message.guild.id == config["guild"]
+        and not message.author.bot
+        and not message.author.system
+        and message.webhook_id is None
+        and IMAGE_TAG_USER_ID in message.raw_mentions
+    )
+
+
 class EmptyTag(commands.Cog):
-    """Reply to tag-only player messages with a hint to add context."""
+    """Reply to tag-only player messages with a hint to add context, or with an image for one member."""
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -85,7 +115,18 @@ class EmptyTag(commands.Cog):
         another message in the same channel or edits this one to add text. A message deleted during
         the wait gets no reply. The reply pings only the author; the tagged roles and members are
         not pinged again.
+
+        A message that tags `IMAGE_TAG_USER_ID` gets `IMAGE_URL` in reply right away instead, with
+        no hint; that reply pings nobody.
         """
+        if tags_image_user(message):
+            try:
+                await message.reply(IMAGE_URL, allowed_mentions=discord.AllowedMentions.none())
+            except discord.HTTPException as error:
+                # the message was deleted already, or the bot can't write in the channel
+                logger.debug("No tag image reply to message %s: %s", message.id, error)
+            return
+
         if not is_player_message(message) or not is_tags_only(message.content):
             return
 

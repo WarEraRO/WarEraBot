@@ -736,7 +736,7 @@
             },
             "empty_tag": {
                 "name": "empty_tag - when a player posts only tags",
-                "desc": "When a player's message in any channel holds only tags (members, roles, @everyone or @here; spaces, punctuation and emoji don't count as text), replies to it with a short hint that a tag alone rarely gets an answer and a few words about the topic help. Waits 60 seconds first and posts nothing if the author meanwhile sends another message in the same channel, adds text to the message or deletes it. Ignores bots, webhooks, replies and messages with attachments, stickers or a poll. The reply pings only the author."
+                "desc": "When a player's message in any channel holds only tags (members, roles, @everyone or @here; spaces, punctuation and emoji don't count as text), replies to it with a short hint that a tag alone rarely gets an answer and a few words about the topic help. Waits 60 seconds first and posts nothing if the author meanwhile sends another message in the same channel, adds text to the message or deletes it. Ignores bots, webhooks, replies and messages with attachments, stickers or a poll. The reply pings only the author. A message that tags member 124562283358715904 (a tag written in the text, even with other text, in a reply or with attachments) gets a fixed image in reply instead, right away, pinging nobody, and never the hint."
             },
             "contract_requests": {
                 "name": "contract_requests — every 5 minutes",
