@@ -37,6 +37,7 @@ _COMMAND_IDS: List[str] = [
     "progression",
     "pill_dismantles",
     "pill_summary",
+    "cost_per_hit",
     "economy",
     "mu_order_alignment",
     "player_alignment",

@@ -122,6 +122,7 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.commands.battle_spend")
         await self.load_extension("cogs.commands.pill_dismantles")
         await self.load_extension("cogs.commands.pill_summary")
+        await self.load_extension("cogs.commands.cost_per_hit")
 
         await self.load_extension("cogs.commands.toggle_event")
 
