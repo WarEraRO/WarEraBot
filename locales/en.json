@@ -564,6 +564,10 @@
                 "name": "/mu_readiness military_unit",
                 "desc": "Commander checklist for a configured military unit (autocomplete): headquarters status, whether MU orders follow Romania's, fighters in position for each MU order, the latest won contract on an active battle, pills, health and hunger, MU help (and buffed fighters who can still ask), gear without a weapon or at or below 20% durability, the MU tournament while one is open (registration, rarity cap) and leaders online in the last 24h. ⚠️ counts only objective problems. Oil and paper stock and contract progress are not visible to the bot. The reply is posted in the channel; nobody is pinged."
             },
+            "battle_loot": {
+                "name": "/battle_loot [player]",
+                "desc": "A player's battle loot. First, what they received in the last 24 hours: every round and battle pool item with its stats, the rank it was won at and when it arrived, and the damage, hits, cases, toolboxes, bounty and contract money of the battles they hit (a battle first hit more than 24h ago counts whole and is flagged). Then, for each ongoing battle they hit, their damage and hits so far and the item they would get now from the current round's pool and from the battle's pool, with their rank. Items and cases carry an estimated market value: equipment is priced from the recent sales with the closest stats, cases at the live market price. `player` is any WarEra username; without it, your player is found by your linked account, then your nickname. The report is posted in the channel; error messages are only visible to you."
+            },
             "loot_targets": {
                 "name": "/loot_targets battle [military_unit]",
                 "desc": "Live preview of a battle's loot pools (autocomplete, or a link): the current round's pool and the whole battle's pool, shown together because a player competes for both at once. Pool items go by rank in the combined damage ranking of both sides, the most valuable to rank 1. For every member of the configured military units (or of `military_unit`) who hit the battle, in each pool: rank, damage and the item they would get now, the damage to pass the next rank, and the damage to reach the closest rank holding a better rarity (🤝 when a teammate holds it). It also shows how many players below would have to pass them before they drop to a lower rarity, with the damage each one needs, and the damage needed for each rarity. A snapshot: the pool grows and ranks move. The reply is posted in the channel; nobody is pinged."
@@ -1107,6 +1111,26 @@
         "warning_ledger": "the treasury ledger is too long to read back to the battle's start: transfers and donations miss the oldest part of the window.",
         "warning_split": "Fighters paid on both sides: {count}. Their bounty is split between the sides in proportion to their pay on each.",
         "footer": "💝 👥 = donors · 👤 = fighters paid · 📜 contract pay is mercenary money, not treasury money"
+    },
+    "battle_loot": {
+        "title": "🎁 Battle loot · {player}",
+        "worth": "💵 Last 24h: **≈ {total}**",
+        "fights": "💥 {damage} damage · {hits} hits",
+        "received": "**📦 Pool items received ({count})**",
+        "won_round": "round #{rank}",
+        "won_battle": "battle #{rank}",
+        "no_items": "No pool items",
+        "cases": "Cases {counts}",
+        "partial": "-# ⚠️ Battles first hit before the 24h, counted whole: {count}",
+        "unpriced": "-# ⚠️ Without a price: {count}",
+        "unread": "-# ⚠️ Battles not read: {count}",
+        "ongoing": "**⚔️ Ongoing** · loot if it ended now",
+        "no_ongoing": "⚔️ No ongoing battles",
+        "so_far": "💥 {damage} damage · {hits} hits",
+        "ranking_failed": "⚠️ The ranking could not be read.",
+        "player_not_found": "No WarEra player named **{name}**.",
+        "self_not_found": "Your WarEra player was not found. Use the `player` option with your in-game name.",
+        "unavailable": "The battle loot could not be read. Try again later."
     },
     "loot_targets": {
         "invalid_battle": "Unknown battle. Pick one from the list or paste a battle link.",

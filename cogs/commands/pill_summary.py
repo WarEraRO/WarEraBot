@@ -114,7 +114,7 @@ def battle_totals(summaries, start: datetime, end: datetime) -> dict:
     2026-12-17]. Records with every hit outside the window are skipped; the others count whole, and the
     ones with hits outside it are counted in `partial`.
     """
-    totals = {"battles": 0, "partial": 0, "hits": 0, "case1": 0, "case2": 0, "toolboxes": 0,
+    totals = {"battles": 0, "partial": 0, "hits": 0, "damage": 0, "case1": 0, "case2": 0, "toolboxes": 0,
               "bounty": 0.0, "contract": 0.0}
     for summary in summaries:
         first = parse_time(summary.get("createdAt"))
@@ -124,6 +124,7 @@ def battle_totals(summaries, start: datetime, end: datetime) -> dict:
         totals["battles"] += 1
         totals["partial"] += first < start or last >= end
         totals["hits"] += int(_number(summary.get("hits")))
+        totals["damage"] += int(_number(summary.get("totalDmg")))
         totals["case1"] += int(_number(summary.get("case1Count")))
         totals["case2"] += int(_number(summary.get("case2Count")))
         totals["toolboxes"] += int(_number(summary.get("toolboxCount")))

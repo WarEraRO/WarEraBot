@@ -567,6 +567,10 @@
                 "name": "/mu_readiness military_unit",
                 "desc": "Lista de verificare a comandantului pentru o unitate militară configurată (cu sugestii): starea cartierului general, dacă ordinele MU urmează România, luptătorii în poziție pentru fiecare ordin MU, ultimul contract câștigat pe o bătălie activă, pastile, viață și foame, ajutor MU (și luptătorii cu buff care încă pot cere), echipament fără armă sau la cel mult 20% durabilitate, turneul MU cât e deschis (înscriere, limită de raritate) și liderii online în ultimele 24h. ⚠️ numără doar probleme obiective. Stocul de petrol și hârtie și progresul contractului nu sunt vizibile pentru bot. Răspunsul e postat în canal; nimeni nu primește mențiune."
             },
+            "battle_loot": {
+                "name": "/battle_loot [player]",
+                "desc": "Loot-ul din bătălii al unui jucător. Întâi, ce a primit în ultimele 24 de ore: fiecare item din pool-urile de rundă și de bătălie, cu statisticile lui, locul cu care a fost câștigat și ora la care a venit, și damage-ul, loviturile, cutiile, trusele de unelte, banii din bounty și din contracte ai bătăliilor în care a lovit (o bătălie cu prima lovitură acum mai mult de 24h se numără întreagă și e semnalată). Apoi, pentru fiecare bătălie în desfășurare în care a lovit, damage-ul și loviturile de până acum și itemul pe care l-ar primi acum din pool-ul rundei curente și din cel al bătăliei, cu locul lui. Itemele și cutiile au o valoare de piață estimată: echipamentul după vânzările recente cu statisticile cele mai apropiate, cutiile la prețul curent. `player` e orice nume de jucător WarEra; fără el, jucătorul tău e căutat după contul legat, apoi după nickname. Raportul e postat pe canal; mesajele de eroare le vezi doar tu."
+            },
             "loot_targets": {
                 "name": "/loot_targets battle [military_unit]",
                 "desc": "Previzualizare live a pool-urilor de loot ale unei bătălii (cu sugestii sau un link): pool-ul rundei curente și pool-ul întregii bătălii, arătate împreună pentru că un jucător concurează pentru amândouă în același timp. Itemele din pool se dau după locul în clasamentul combinat de damage al ambelor tabere, cel mai valoros locului 1. Pentru fiecare membru al unităților militare configurate (sau al `military_unit`) care a lovit în bătălie, în fiecare pool: locul, damage-ul și itemul pe care l-ar primi acum, damage-ul pentru locul următor și damage-ul până la cel mai apropiat loc cu o raritate mai bună (🤝 când îl ține un coleg). Arată și câți jucători de sub ei ar trebui să-i depășească până să coboare la o raritate mai slabă, cu damage-ul necesar fiecăruia, plus damage-ul necesar pentru fiecare raritate. E o imagine de moment: pool-ul crește și locurile se schimbă. Răspunsul e postat în canal; nimeni nu primește mențiune."
@@ -1111,6 +1115,26 @@
         "warning_ledger": "registrul trezoreriei e prea lung pentru a ajunge la începutul bătăliei: transferurile și donațiile nu includ partea cea mai veche a intervalului.",
         "warning_split": "Luptători plătiți pe ambele tabere: {count}. Bounty-ul lor e împărțit între tabere proporțional cu plata de pe fiecare.",
         "footer": "💝 👥 = donatori · 👤 = luptători plătiți · 📜 plata din contracte e bani de mercenar, nu din trezorerie"
+    },
+    "battle_loot": {
+        "title": "🎁 Loot din bătălii · {player}",
+        "worth": "💵 Ultimele 24h: **≈ {total}**",
+        "fights": "💥 {damage} damage · lovituri: {hits}",
+        "received": "**📦 Iteme primite din pool-uri ({count})**",
+        "won_round": "rundă #{rank}",
+        "won_battle": "bătălie #{rank}",
+        "no_items": "Niciun item din pool-uri",
+        "cases": "Cutii {counts}",
+        "partial": "-# ⚠️ Bătălii cu prima lovitură înainte de cele 24h, numărate întregi: {count}",
+        "unpriced": "-# ⚠️ Fără preț: {count}",
+        "unread": "-# ⚠️ Bătălii necitite: {count}",
+        "ongoing": "**⚔️ În desfășurare** · loot-ul dacă s-ar termina acum",
+        "no_ongoing": "⚔️ Nicio bătălie în desfășurare",
+        "so_far": "💥 {damage} damage · lovituri: {hits}",
+        "ranking_failed": "⚠️ Clasamentul nu a putut fi citit.",
+        "player_not_found": "Nu există niciun jucător WarEra cu numele **{name}**.",
+        "self_not_found": "Jucătorul tău WarEra nu a fost găsit. Folosește opțiunea `player` cu numele tău din joc.",
+        "unavailable": "Loot-ul din bătălii nu a putut fi citit. Încearcă din nou mai târziu."
     },
     "loot_targets": {
         "invalid_battle": "Bătălie necunoscută. Alege una din listă sau lipește linkul bătăliei.",
@@ -1947,6 +1971,12 @@
             "description": "Bounty-ul plătit pe ambele tabere, pe țări, cu intrările în trezoreria fiecărei tabere.",
             "params": {
                 "battle": "Linkul sau id-ul bătăliei"
+            }
+        },
+        "battle_loot": {
+            "description": "Loot-ul primit de un jucător în ultimele 24h și locul lui la loot în bătăliile în desfășurare.",
+            "params": {
+                "player": "Numele din joc al jucătorului (implicit: tu)"
             }
         },
         "loot_targets": {
