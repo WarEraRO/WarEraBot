@@ -234,9 +234,12 @@ def build_embeds(player: str, summary: list[str], blocks: list[str], unread: int
     `unread` counts the ongoing battles that couldn't be read, so the player may be fighting in them.
     """
     title = tr("battle_loot.title", player=player)  # titles don't render markdown, so no escaping
-    parts = summary + ["", tr("battle_loot.ongoing" if blocks or unread else "battle_loot.no_ongoing")] + blocks
+    ongoing = list(blocks)
     if unread:
-        parts.append(tr("battle_loot.unread", count=unread))
+        ongoing.append(tr("battle_loot.unread", count=unread))
+    heading = tr("battle_loot.ongoing" if ongoing else "battle_loot.no_ongoing")
+    # the heading shares a part with the first battle, so a page break can't separate them
+    parts = summary + ["", "\n".join([heading, *ongoing[:1]]), *ongoing[1:]]
     budget = EMBED_LIMIT - len(title) - len(" (10/10)")
     pages = [""]
     for part in parts:
