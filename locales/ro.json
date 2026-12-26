@@ -575,6 +575,10 @@
                 "name": "/battle_loot [player]",
                 "desc": "Loot-ul din bătălii al unui jucător. Întâi, ce a primit în ultimele 24 de ore: fiecare item din pool-urile de rundă și de bătălie, cu statisticile lui, locul cu care a fost câștigat și ora la care a venit, și damage-ul, loviturile, cutiile, trusele de unelte, banii din bounty și din contracte ai bătăliilor în care a lovit (o bătălie cu prima lovitură acum mai mult de 24h se numără întreagă și e semnalată). Apoi, pentru fiecare bătălie în desfășurare în care a lovit, damage-ul și loviturile de până acum și itemul pe care l-ar primi acum din pool-ul rundei curente și din cel al bătăliei, cu locul lui. Itemele și cutiile au o valoare de piață estimată: echipamentul după vânzările recente cu statisticile cele mai apropiate, cutiile la prețul curent. `player` e orice nume de jucător WarEra; fără el, jucătorul tău e căutat după contul legat, apoi după nickname. Raportul e postat pe canal; mesajele de eroare le vezi doar tu."
             },
+            "loot_damage": {
+                "name": "/loot_damage [player]",
+                "desc": "Pentru fiecare bătălie activă, damage-ul necesar pentru un item de fiecare raritate din pool-ul rundei curente și din cel al întregii bătălii, cu damage-ul ambelor tabere numărat împreună. O raritate care nu e încă în pool nu apare. Bătăliile în care a lovit jucătorul sunt primele, cu damage-ul lui în fiecare pool, locul și raritatea pe care ar primi-o acum. E o imagine de moment, veche de cel mult un minut: damage-ul crește până la finalul rundei sau al bătăliei, deci valorile mai pot urca. `player` e orice nume de jucător WarEra; fără el, jucătorul tău e căutat după contul legat, apoi după nickname. Raportul e postat pe canal; mesajele de eroare le vezi doar tu."
+            },
             "loot_targets": {
                 "name": "/loot_targets battle [military_unit]",
                 "desc": "Previzualizare live a pool-urilor de loot ale unei bătălii (cu sugestii sau un link): pool-ul rundei curente și pool-ul întregii bătălii, arătate împreună pentru că un jucător concurează pentru amândouă în același timp. Itemele din pool se dau după locul în clasamentul combinat de damage al ambelor tabere, cel mai valoros locului 1. Pentru fiecare membru al unităților militare configurate (sau al `military_unit`) care a lovit în bătălie, în fiecare pool: locul, damage-ul și itemul pe care l-ar primi acum, damage-ul pentru locul următor și damage-ul până la cel mai apropiat loc cu o raritate mai bună (🤝 când îl ține un coleg). Arată și câți jucători de sub ei ar trebui să-i depășească până să coboare la o raritate mai slabă, cu damage-ul necesar fiecăruia, plus damage-ul necesar pentru fiecare raritate. E o imagine de moment: pool-ul crește și locurile se schimbă. Răspunsul e postat în canal; nimeni nu primește mențiune."
@@ -1151,6 +1155,16 @@
         "note": "-# Loviturile sunt calculate din uzura armelor (1% pe lovitură). Echipamentul încă echipat, muniția, mâncarea și pastilele nu sunt incluse.",
         "no_usage": "**{player}** nu a consumat nicio armă în ultimele 24 de ore, deci nu există un cost pe lovitură. Armele încă echipate nu se numără.",
         "unavailable": "Echipamentul consumat nu a putut fi citit. Încearcă din nou mai târziu."
+    },
+    "loot_damage": {
+        "title": "🎯 Damage pentru loot",
+        "intro": "Damage-ul necesar acum pentru fiecare raritate, cu ambele tabere în același clasament. 🔄 runda curentă · 🏟️ toată bătălia · 👤 damage-ul jucătorului",
+        "no_items": "niciun item încă",
+        "no_item": "fără item",
+        "unread": "⚠️ clasament citit incomplet",
+        "no_battles": "Nu există bătălii active.",
+        "self_not_found": "-# ⚠️ Jucătorul tău WarEra nu a fost găsit, deci damage-ul tău lipsește. Folosește opțiunea `player` cu numele tău din joc.",
+        "unavailable": "Bătăliile active nu au putut fi citite. Încearcă din nou mai târziu."
     },
     "loot_targets": {
         "invalid_battle": "Bătălie necunoscută. Alege una din listă sau lipește linkul bătăliei.",
@@ -1997,6 +2011,12 @@
         },
         "battle_loot": {
             "description": "Loot-ul primit de un jucător în ultimele 24h și locul lui la loot în bătăliile în desfășurare.",
+            "params": {
+                "player": "Numele din joc al jucătorului (implicit: tu)"
+            }
+        },
+        "loot_damage": {
+            "description": "Damage-ul necesar pentru fiecare raritate în bătăliile active și damage-ul unui jucător.",
             "params": {
                 "player": "Numele din joc al jucătorului (implicit: tu)"
             }

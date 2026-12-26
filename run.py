@@ -102,6 +102,7 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.commands.mu_positions")
         await self.load_extension("cogs.commands.mu_readiness")
         await self.load_extension("cogs.commands.battle_loot")
+        await self.load_extension("cogs.commands.loot_damage")
         await self.load_extension("cogs.commands.loot_targets")
         await self.load_extension("cogs.commands.subscriptions")
         await self.load_extension("cogs.commands.inactive_players")

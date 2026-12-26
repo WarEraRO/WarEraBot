@@ -44,6 +44,7 @@ _COMMAND_IDS: List[str] = [
     "mu_positions",
     "mu_readiness",
     "battle_loot",
+    "loot_damage",
     "loot_targets",
     "battle_spend",
     "promotions",

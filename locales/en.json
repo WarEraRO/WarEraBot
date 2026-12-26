@@ -572,6 +572,10 @@
                 "name": "/battle_loot [player]",
                 "desc": "A player's battle loot. First, what they received in the last 24 hours: every round and battle pool item with its stats, the rank it was won at and when it arrived, and the damage, hits, cases, toolboxes, bounty and contract money of the battles they hit (a battle first hit more than 24h ago counts whole and is flagged). Then, for each ongoing battle they hit, their damage and hits so far and the item they would get now from the current round's pool and from the battle's pool, with their rank. Items and cases carry an estimated market value: equipment is priced from the recent sales with the closest stats, cases at the live market price. `player` is any WarEra username; without it, your player is found by your linked account, then your nickname. The report is posted in the channel; error messages are only visible to you."
             },
+            "loot_damage": {
+                "name": "/loot_damage [player]",
+                "desc": "For every active battle, the damage needed to get an item of each rarity from the current round's pool and from the whole battle's pool, counting the damage of both sides together. A rarity the pool doesn't hold yet is not shown. Battles the player hit come first, with their damage in each pool, their rank and the rarity they would get now. A snapshot up to a minute old: damage keeps growing until the round or battle ends, so the figures can still rise. `player` is any WarEra username; without it, your player is found by your linked account, then your nickname. The report is posted in the channel; error messages are only visible to you."
+            },
             "loot_targets": {
                 "name": "/loot_targets battle [military_unit]",
                 "desc": "Live preview of a battle's loot pools (autocomplete, or a link): the current round's pool and the whole battle's pool, shown together because a player competes for both at once. Pool items go by rank in the combined damage ranking of both sides, the most valuable to rank 1. For every member of the configured military units (or of `military_unit`) who hit the battle, in each pool: rank, damage and the item they would get now, the damage to pass the next rank, and the damage to reach the closest rank holding a better rarity (🤝 when a teammate holds it). It also shows how many players below would have to pass them before they drop to a lower rarity, with the damage each one needs, and the damage needed for each rarity. A snapshot: the pool grows and ranks move. The reply is posted in the channel; nobody is pinged."
@@ -1147,6 +1151,16 @@
         "note": "-# Hits come from weapon wear (1% per hit). Equipped gear, ammo, food and Pills are not included.",
         "no_usage": "**{player}** used up no weapon in the last 24 hours, so there is no cost per hit. Weapons still equipped don't count.",
         "unavailable": "The equipment usage could not be read. Try again later."
+    },
+    "loot_damage": {
+        "title": "🎯 Damage for loot",
+        "intro": "Damage needed right now for each rarity, both sides ranked together. 🔄 current round · 🏟️ whole battle · 👤 the player's damage",
+        "no_items": "no items yet",
+        "no_item": "no item",
+        "unread": "⚠️ ranking not fully read",
+        "no_battles": "There are no active battles.",
+        "self_not_found": "-# ⚠️ Your WarEra player was not found, so your damage is missing. Use the `player` option with your in-game name.",
+        "unavailable": "The active battles could not be read. Try again later."
     },
     "loot_targets": {
         "invalid_battle": "Unknown battle. Pick one from the list or paste a battle link.",
