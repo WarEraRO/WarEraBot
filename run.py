@@ -101,6 +101,8 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.commands.player_alignment")
         await self.load_extension("cogs.commands.mu_positions")
         await self.load_extension("cogs.commands.mu_readiness")
+        await self.load_extension("cogs.commands.battle_loot")
+        await self.load_extension("cogs.commands.loot_damage")
         await self.load_extension("cogs.commands.loot_targets")
         await self.load_extension("cogs.commands.subscriptions")
         await self.load_extension("cogs.commands.inactive_players")
@@ -121,6 +123,7 @@ class WarEraBot(commands.Bot):
         await self.load_extension("cogs.commands.battle_spend")
         await self.load_extension("cogs.commands.pill_dismantles")
         await self.load_extension("cogs.commands.pill_summary")
+        await self.load_extension("cogs.commands.cost_per_hit")
 
         await self.load_extension("cogs.commands.toggle_event")
 
